@@ -136,6 +136,65 @@ $$;
 
 grant execute on function my_admin_permissions() to authenticated;
 
+-- The server-side half of the per-section permission model. Every
+-- admin write policy below calls this, NOT is_admin(): before this
+-- existed, section grants were only enforced in the admin UI, so an
+-- admin granted only "awards" could still write to articles,
+-- announcements or site_sections by calling the API directly.
+--
+-- True for the super admin (every section, always), or for an admin who
+-- is still in `admins` AND holds the section directly or via a role.
+-- A null/unknown section is super-admin-only, so anything not mapped to
+-- a section (e.g. an unrecognised storage folder) fails closed.
+--
+-- Policies call it as `(select has_admin_section('x'))` so Postgres
+-- evaluates it once per statement rather than once per row.
+create or replace function has_admin_section(target_section text) returns boolean
+language sql security definer stable
+set search_path = public
+as $$
+  select is_super_admin()
+    or (
+      target_section is not null
+      and exists (select 1 from admins where email = (auth.jwt() ->> 'email'))
+      and exists (select 1 from my_admin_permissions() s where s = target_section)
+    );
+$$;
+
+grant execute on function has_admin_section(text) to anon, authenticated;
+
+-- Which AdminSection owns a storage object, from its bucket and top-level
+-- folder (the folder prefixes db.ts writes to). Storage policies are
+-- bucket-wide, so this is how a file upload/delete gets the same
+-- per-section check as its table row. Unknown folders return null, which
+-- has_admin_section() treats as super-admin-only.
+create or replace function storage_object_section(bucket text, object_name text) returns text
+language sql stable
+set search_path = public
+as $$
+  select case bucket
+    when 'mmc-files' then case (storage.foldername(object_name))[1]
+      when 'activity-log' then 'activity_log'
+      when 'resources' then 'resources'
+      when 'articles' then 'articles'
+      when 'competition-archive' then 'frd_competitions'
+    end
+    when 'mmc-public' then case coalesce((storage.foldername(object_name))[1], '')
+      -- Older session photos were uploaded to the bucket root.
+      when '' then 'session_photos'
+      when 'session-photos' then 'session_photos'
+      when 'activity-slideshow' then 'activity_slideshow'
+      when 'awards' then 'awards'
+      when 'hall-of-fame' then 'hall_of_fame_entries'
+      when 'announcements' then 'announcements'
+      when 'fests' then 'fests_events'
+      when 'events' then 'fests_events'
+    end
+  end;
+$$;
+
+grant execute on function storage_object_section(text, text) to anon, authenticated;
+
 -- Everything below is super-admin-only, enforced inside the function
 -- body (not just hidden in the UI).
 
@@ -649,23 +708,23 @@ create policy "olympiad_registrations_public_insert" on olympiad_registrations
 
 drop policy if exists "olympiad_registrations_admin_select" on olympiad_registrations;
 create policy "olympiad_registrations_admin_select" on olympiad_registrations
-  for select using (is_admin());
+  for select using ((select has_admin_section('olympiad_registrations')));
 
 drop policy if exists "olympiad_registrations_admin_delete" on olympiad_registrations;
 create policy "olympiad_registrations_admin_delete" on olympiad_registrations
-  for delete using (is_admin());
+  for delete using ((select has_admin_section('olympiad_registrations')));
 
 drop policy if exists "activity_log_admin_all" on activity_log;
 create policy "activity_log_admin_all" on activity_log
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('activity_log'))) with check ((select has_admin_section('activity_log')));
 
 drop policy if exists "resources_admin_all" on resources;
 create policy "resources_admin_all" on resources
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('resources'))) with check ((select has_admin_section('resources')));
 
 drop policy if exists "forum_posts_admin_all" on forum_posts;
 create policy "forum_posts_admin_all" on forum_posts
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('forum'))) with check ((select has_admin_section('forum')));
 
 -- Articles are publicly readable (it's a website section); only admins
 -- can publish, edit, or remove them.
@@ -676,7 +735,7 @@ create policy "articles_public_select" on articles
 
 drop policy if exists "articles_admin_write" on articles;
 create policy "articles_admin_write" on articles
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('articles'))) with check ((select has_admin_section('articles')));
 
 -- Session photos & leaderboards are website content: publicly readable,
 -- only admins write.
@@ -686,7 +745,7 @@ create policy "session_photos_public_select" on session_photos
 
 drop policy if exists "session_photos_admin_write" on session_photos;
 create policy "session_photos_admin_write" on session_photos
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('session_photos'))) with check ((select has_admin_section('session_photos')));
 
 drop policy if exists "activity_slideshow_photos_public_select" on activity_slideshow_photos;
 create policy "activity_slideshow_photos_public_select" on activity_slideshow_photos
@@ -694,7 +753,7 @@ create policy "activity_slideshow_photos_public_select" on activity_slideshow_ph
 
 drop policy if exists "activity_slideshow_photos_admin_write" on activity_slideshow_photos;
 create policy "activity_slideshow_photos_admin_write" on activity_slideshow_photos
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('activity_slideshow'))) with check ((select has_admin_section('activity_slideshow')));
 
 drop policy if exists "leaderboards_public_select" on leaderboards;
 create policy "leaderboards_public_select" on leaderboards
@@ -702,7 +761,7 @@ create policy "leaderboards_public_select" on leaderboards
 
 drop policy if exists "leaderboards_admin_write" on leaderboards;
 create policy "leaderboards_admin_write" on leaderboards
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('leaderboards'))) with check ((select has_admin_section('leaderboards')));
 
 drop policy if exists "leaderboard_entries_public_select" on leaderboard_entries;
 create policy "leaderboard_entries_public_select" on leaderboard_entries
@@ -710,7 +769,7 @@ create policy "leaderboard_entries_public_select" on leaderboard_entries
 
 drop policy if exists "leaderboard_entries_admin_write" on leaderboard_entries;
 create policy "leaderboard_entries_admin_write" on leaderboard_entries
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('leaderboards'))) with check ((select has_admin_section('leaderboards')));
 
 drop policy if exists "awards_public_select" on awards;
 create policy "awards_public_select" on awards
@@ -718,7 +777,7 @@ create policy "awards_public_select" on awards
 
 drop policy if exists "awards_admin_write" on awards;
 create policy "awards_admin_write" on awards
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('awards'))) with check ((select has_admin_section('awards')));
 
 drop policy if exists "hall_of_fame_entries_public_select" on hall_of_fame_entries;
 create policy "hall_of_fame_entries_public_select" on hall_of_fame_entries
@@ -726,7 +785,7 @@ create policy "hall_of_fame_entries_public_select" on hall_of_fame_entries
 
 drop policy if exists "hall_of_fame_entries_admin_write" on hall_of_fame_entries;
 create policy "hall_of_fame_entries_admin_write" on hall_of_fame_entries
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('hall_of_fame_entries'))) with check ((select has_admin_section('hall_of_fame_entries')));
 
 drop policy if exists "testimonials_public_select" on testimonials;
 create policy "testimonials_public_select" on testimonials
@@ -734,7 +793,7 @@ create policy "testimonials_public_select" on testimonials
 
 drop policy if exists "testimonials_admin_write" on testimonials;
 create policy "testimonials_admin_write" on testimonials
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('testimonials'))) with check ((select has_admin_section('testimonials')));
 
 drop policy if exists "announcements_public_select" on announcements;
 create policy "announcements_public_select" on announcements
@@ -742,7 +801,7 @@ create policy "announcements_public_select" on announcements
 
 drop policy if exists "announcements_admin_write" on announcements;
 create policy "announcements_admin_write" on announcements
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('announcements'))) with check ((select has_admin_section('announcements')));
 
 -- Comments are public to post and read (open, no visitor accounts);
 -- only admins can delete (moderation).
@@ -756,7 +815,7 @@ create policy "announcement_comments_public_insert" on announcement_comments
 
 drop policy if exists "announcement_comments_admin_delete" on announcement_comments;
 create policy "announcement_comments_admin_delete" on announcement_comments
-  for delete using (is_admin());
+  for delete using ((select has_admin_section('announcements')));
 
 -- Anyone can report an issue; only the super admin can read or clear
 -- them (not every admin — see is_super_admin() above).
@@ -779,7 +838,7 @@ create policy "problem_of_the_day_public_select" on problem_of_the_day
 
 drop policy if exists "problem_of_the_day_admin_write" on problem_of_the_day;
 create policy "problem_of_the_day_admin_write" on problem_of_the_day
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('frd_problem_of_the_day'))) with check ((select has_admin_section('frd_problem_of_the_day')));
 
 drop policy if exists "upcoming_competitions_public_select" on upcoming_competitions;
 create policy "upcoming_competitions_public_select" on upcoming_competitions
@@ -787,7 +846,7 @@ create policy "upcoming_competitions_public_select" on upcoming_competitions
 
 drop policy if exists "upcoming_competitions_admin_write" on upcoming_competitions;
 create policy "upcoming_competitions_admin_write" on upcoming_competitions
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('frd_competitions'))) with check ((select has_admin_section('frd_competitions')));
 
 drop policy if exists "competition_archive_public_select" on competition_archive;
 create policy "competition_archive_public_select" on competition_archive
@@ -795,7 +854,7 @@ create policy "competition_archive_public_select" on competition_archive
 
 drop policy if exists "competition_archive_admin_write" on competition_archive;
 create policy "competition_archive_admin_write" on competition_archive
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('frd_competitions'))) with check ((select has_admin_section('frd_competitions')));
 
 -- Section visibility is read by every visitor (it decides what renders)
 -- but only admins can flip it.
@@ -805,7 +864,7 @@ create policy "site_sections_public_select" on site_sections
 
 drop policy if exists "site_sections_admin_write" on site_sections;
 create policy "site_sections_admin_write" on site_sections
-  for all using (is_admin()) with check (is_admin());
+  for all using ((select has_admin_section('site_sections'))) with check ((select has_admin_section('site_sections')));
 
 -- ========== Storage (activity log docs, resource files, articles) ==========
 
@@ -816,7 +875,7 @@ on conflict (id) do nothing;
 drop policy if exists "mmc_files_admin_read" on storage.objects;
 create policy "mmc_files_admin_read" on storage.objects
   for select using (
-    bucket_id = 'mmc-files' and is_admin()
+    bucket_id = 'mmc-files' and has_admin_section(storage_object_section(bucket_id, name))
   );
 
 -- Article attachments live under the "articles/" folder in the same
@@ -831,13 +890,13 @@ create policy "mmc_files_public_read_articles" on storage.objects
 drop policy if exists "mmc_files_admin_write" on storage.objects;
 create policy "mmc_files_admin_write" on storage.objects
   for insert with check (
-    bucket_id = 'mmc-files' and is_admin()
+    bucket_id = 'mmc-files' and has_admin_section(storage_object_section(bucket_id, name))
   );
 
 drop policy if exists "mmc_files_admin_delete" on storage.objects;
 create policy "mmc_files_admin_delete" on storage.objects
   for delete using (
-    bucket_id = 'mmc-files' and is_admin()
+    bucket_id = 'mmc-files' and has_admin_section(storage_object_section(bucket_id, name))
   );
 
 -- ========== Storage (public: session photos) ==========
@@ -852,13 +911,13 @@ on conflict (id) do update set public = true;
 drop policy if exists "mmc_public_admin_write" on storage.objects;
 create policy "mmc_public_admin_write" on storage.objects
   for insert with check (
-    bucket_id = 'mmc-public' and is_admin()
+    bucket_id = 'mmc-public' and has_admin_section(storage_object_section(bucket_id, name))
   );
 
 drop policy if exists "mmc_public_admin_delete" on storage.objects;
 create policy "mmc_public_admin_delete" on storage.objects
   for delete using (
-    bucket_id = 'mmc-public' and is_admin()
+    bucket_id = 'mmc-public' and has_admin_section(storage_object_section(bucket_id, name))
   );
 
 -- ========== Fest Hub (Organization -> Fest -> Event -> Registration) ==========
@@ -952,25 +1011,61 @@ create policy "fests_public_select" on fests
   for select to anon, authenticated
   using (status in ('published', 'archived'));
 
+-- Admins see drafts too. Read by both Fest Hub sections (the participants
+-- page needs its event's details); written only by fests_events.
 drop policy if exists "fests_admin_write" on fests;
-create policy "fests_admin_write" on fests
-  for all using (is_admin()) with check (is_admin());
+drop policy if exists "fests_admin_select" on fests;
+create policy "fests_admin_select" on fests
+  for select using ((select has_admin_section('fests_events')) or (select has_admin_section('event_registrations')));
+drop policy if exists "fests_admin_insert" on fests;
+create policy "fests_admin_insert" on fests
+  for insert with check ((select has_admin_section('fests_events')));
+drop policy if exists "fests_admin_update" on fests;
+create policy "fests_admin_update" on fests
+  for update using ((select has_admin_section('fests_events'))) with check ((select has_admin_section('fests_events')));
+drop policy if exists "fests_admin_delete" on fests;
+create policy "fests_admin_delete" on fests
+  for delete using ((select has_admin_section('fests_events')));
 
 drop policy if exists "events_public_select" on events;
 create policy "events_public_select" on events
   for select to anon, authenticated
   using (status in ('published', 'archived'));
 
+-- Admins see drafts too. Read by both Fest Hub sections (the participants
+-- page needs its event's details); written only by fests_events.
 drop policy if exists "events_admin_write" on events;
-create policy "events_admin_write" on events
-  for all using (is_admin()) with check (is_admin());
+drop policy if exists "events_admin_select" on events;
+create policy "events_admin_select" on events
+  for select using ((select has_admin_section('fests_events')) or (select has_admin_section('event_registrations')));
+drop policy if exists "events_admin_insert" on events;
+create policy "events_admin_insert" on events
+  for insert with check ((select has_admin_section('fests_events')));
+drop policy if exists "events_admin_update" on events;
+create policy "events_admin_update" on events
+  for update using ((select has_admin_section('fests_events'))) with check ((select has_admin_section('fests_events')));
+drop policy if exists "events_admin_delete" on events;
+create policy "events_admin_delete" on events
+  for delete using ((select has_admin_section('fests_events')));
 
--- event_registrations: admins can read/manage everything directly;
--- everyone else goes through register_for_event / get_my_registrations
--- / cancel_my_registration below, never the table itself.
+-- event_registrations: admins with the event_registrations section
+-- manage it directly; fests_events admins can read it (the Fest Hub
+-- page shows registration counts). Everyone else goes through
+-- register_for_event / get_my_registrations / cancel_my_registration
+-- below, never the table itself.
 drop policy if exists "event_registrations_admin_all" on event_registrations;
-create policy "event_registrations_admin_all" on event_registrations
-  for all using (is_admin()) with check (is_admin());
+drop policy if exists "event_registrations_admin_select" on event_registrations;
+create policy "event_registrations_admin_select" on event_registrations
+  for select using ((select has_admin_section('event_registrations')) or (select has_admin_section('fests_events')));
+drop policy if exists "event_registrations_admin_insert" on event_registrations;
+create policy "event_registrations_admin_insert" on event_registrations
+  for insert with check ((select has_admin_section('event_registrations')));
+drop policy if exists "event_registrations_admin_update" on event_registrations;
+create policy "event_registrations_admin_update" on event_registrations
+  for update using ((select has_admin_section('event_registrations'))) with check ((select has_admin_section('event_registrations')));
+drop policy if exists "event_registrations_admin_delete" on event_registrations;
+create policy "event_registrations_admin_delete" on event_registrations
+  for delete using ((select has_admin_section('event_registrations')));
 
 -- Short, readable ticket codes (e.g. MMC-7K2Q9F) — retries on the rare
 -- collision against the table's own unique constraint.

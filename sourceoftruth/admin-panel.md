@@ -40,9 +40,12 @@ or, for the two super-admin-only pages:
 
 All three are **UX conveniences**, not the real security boundary — see
 [data-flow.md](data-flow.md#3-authorization-flow-sign-in--admin-ui).
-Even if a non-admin somehow rendered an admin page's JSX, every data
-call it makes would still fail server-side because the table's RLS
-policy itself calls `is_admin()`/`is_super_admin()`.
+Even if an admin rendered a page for a section they don't hold, every
+data call it makes would still fail server-side: each table's write
+policy (and each storage folder's) calls `has_admin_section('<section>')`,
+which checks the same grants and roles as the UI. Before December 2026
+those policies only called `is_admin()`, so section grants were UI-only
+and any admin could write any content table through the API.
 
 ## Who is "an admin" at all
 

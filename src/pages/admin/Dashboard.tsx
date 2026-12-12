@@ -1,36 +1,78 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as db from "../../lib/db";
+import { useAuth } from "../../context/AuthContext";
+import type { AdminSection } from "../../lib/types";
 
-export default function Dashboard() {
-  const [counts, setCounts] = useState({
-    olympiadRegistrations: 0,
-    logEntries: 0,
-    resources: 0,
-    articles: 0,
-    forumPosts: 0,
-  });
+interface StatCard {
+  section: AdminSection;
+  to: string;
+  label: string;
+  load: () => Promise<number>;
+}
 
-  useEffect(() => {
-    (async () => {
-      const [registrations, log, pres, quizzes, questions, articles, posts] = await Promise.all([
-        db.getOlympiadRegistrations(),
-        db.getActivityLog(),
+// Each count belongs to one admin section. The database only returns
+// rows for sections this admin holds (see has_admin_section() in
+// schema.sql), so a card for any other section would just read 0 —
+// those cards are left out instead of fetched.
+const CARDS: StatCard[] = [
+  {
+    section: "olympiad_registrations",
+    to: "/admin/olympiad-registrations",
+    label: "Olympiad Registrations",
+    load: async () => (await db.getOlympiadRegistrations()).length,
+  },
+  {
+    section: "activity_log",
+    to: "/admin/activity-log",
+    label: "Activity Log Entries",
+    load: async () => (await db.getActivityLog()).length,
+  },
+  {
+    section: "resources",
+    to: "/admin/resources",
+    label: "Resources Uploaded",
+    load: async () => {
+      const [pres, quizzes, questions] = await Promise.all([
         db.getResources("presentations"),
         db.getResources("quizzes"),
         db.getResources("questions"),
-        db.getArticles(),
-        db.getForumPosts(),
       ]);
-      setCounts({
-        olympiadRegistrations: registrations.length,
-        logEntries: log.length,
-        resources: pres.length + quizzes.length + questions.length,
-        articles: articles.length,
-        forumPosts: posts.length,
-      });
-    })();
-  }, []);
+      return pres.length + quizzes.length + questions.length;
+    },
+  },
+  {
+    section: "articles",
+    to: "/admin/articles",
+    label: "Articles Published",
+    load: async () => (await db.getArticles()).length,
+  },
+  {
+    section: "forum",
+    to: "/admin/forum",
+    label: "Forum Posts",
+    load: async () => (await db.getForumPosts()).length,
+  },
+];
+
+export default function Dashboard() {
+  const { canAccess } = useAuth();
+  const visible = CARDS.filter((c) => canAccess(c.section));
+  const visibleKey = visible.map((c) => c.section).join(",");
+  const [counts, setCounts] = useState<Partial<Record<AdminSection, number>>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const cards = CARDS.filter((c) => visibleKey.split(",").includes(c.section));
+    Promise.all(cards.map(async (c) => [c.section, await c.load()] as const))
+      .then((pairs) => {
+        if (!cancelled) setCounts(Object.fromEntries(pairs));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [visibleKey]);
 
   return (
     <>
@@ -41,28 +83,21 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="stat-grid">
-        <Link to="/admin/olympiad-registrations" className="stat-card">
-          <div className="num">{counts.olympiadRegistrations}</div>
-          <div className="label">Olympiad Registrations</div>
-        </Link>
-        <Link to="/admin/activity-log" className="stat-card">
-          <div className="num">{counts.logEntries}</div>
-          <div className="label">Activity Log Entries</div>
-        </Link>
-        <Link to="/admin/resources" className="stat-card">
-          <div className="num">{counts.resources}</div>
-          <div className="label">Resources Uploaded</div>
-        </Link>
-        <Link to="/admin/articles" className="stat-card">
-          <div className="num">{counts.articles}</div>
-          <div className="label">Articles Published</div>
-        </Link>
-        <Link to="/admin/forum" className="stat-card">
-          <div className="num">{counts.forumPosts}</div>
-          <div className="label">Forum Posts</div>
-        </Link>
-      </div>
+      {visible.length === 0 ? (
+        <p className="empty-state">
+          No sections have been granted to your account yet. Ask the super
+          admin to grant you a section or assign you a role.
+        </p>
+      ) : (
+        <div className="stat-grid">
+          {visible.map((c) => (
+            <Link to={c.to} className="stat-card" key={c.section}>
+              <div className="num">{counts[c.section] ?? 0}</div>
+              <div className="label">{c.label}</div>
+            </Link>
+          ))}
+        </div>
+      )}
     </>
   );
 }

@@ -46,6 +46,8 @@ accounts for this in `AuthContext`, not by seeding rows.
 | `is_email_admin(check_email)` | anon, authenticated | True if a *specific* email (not the caller's own) is in `admins` — used to pre-check before `signUp()` so a non-admin email never gets a Supabase Auth account created |
 | `is_super_admin()` | anon, authenticated | True only for the hardcoded super-admin email |
 | `my_admin_permissions()` | authenticated | Returns the calling admin's own granted sections (direct + via role), unioned |
+| `has_admin_section(section)` | anon, authenticated | True if the caller is the super admin, or is in `admins` and holds `section` (directly or via a role). **Every admin write policy uses this**, so section grants are enforced server-side, not just in the UI. A null section is super-admin-only. |
+| `storage_object_section(bucket, name)` | anon, authenticated | Maps a storage object to its owning `AdminSection` by bucket and top-level folder (`awards/` → `awards`, `mmc-public` root → `session_photos`, …). Unknown folders return null, so they fall back to super-admin-only. |
 | `list_admins()` | authenticated | Super-admin-only: every row in `admins` |
 | `list_admin_permissions()` | authenticated | Super-admin-only: every row in `admin_permissions` |
 | `add_admin(new_email)` | authenticated | Super-admin-only: insert into `admins` |
@@ -67,7 +69,12 @@ super admin, fails server-side.
 
 All of these follow the same two-policy pattern unless noted otherwise:
 **`..._public_select`** (`for select to anon, authenticated using (true)`)
-and **`..._admin_write`** (`for all using (is_admin()) with check (is_admin())`).
+and **`..._admin_write`** (`for all using ((select has_admin_section('<section>'))) with check (...)`),
+where `<section>` is the `AdminSection` whose admin page manages the
+table. The Fest Hub tables split this per command: both Fest Hub
+sections can read `fests`, `events` and `event_registrations`, but only
+`fests_events` writes fests/events and only `event_registrations`
+writes registrations.
 
 | Table | Key columns | Notes |
 |---|---|---|
@@ -145,7 +152,8 @@ Follow the pattern every existing content table uses:
 
    drop policy if exists "my_table_admin_write" on my_table;
    create policy "my_table_admin_write" on my_table
-     for all using (is_admin()) with check (is_admin());
+     for all using ((select has_admin_section('my_feature')))
+     with check ((select has_admin_section('my_feature')));
    ```
 4. Add the matching TypeScript interface to `src/lib/types.ts` and a
    `fromMyTableRow()` mapper + CRUD functions to `src/lib/db.ts` (see any

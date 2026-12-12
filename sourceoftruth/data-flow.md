@@ -52,12 +52,15 @@ pages/admin/Awards.tsx (form submit)
         ├─► if a file was chosen: supabase.storage
         │     .from(PUBLIC_BUCKET).upload(`awards/${uuid}-${name}`, file)
         │     └─► Postgres storage policy "mmc_public_admin_write"
-        │         (bucket_id = 'mmc-public' and is_admin())
-        │         → succeeds only if the caller's JWT email is in `admins`
+        │         (bucket_id = 'mmc-public' and has_admin_section(
+        │            storage_object_section(bucket_id, name)))
+        │         → succeeds only if the caller holds the section that
+        │           owns the `awards/` folder (i.e. `awards`)
         └─► supabase.from("awards").insert({ name, achievement, ... })
               └─► Postgres RLS policy "awards_admin_write"
-                  (for all using (is_admin()) with check (is_admin()))
-                  → insert succeeds only if is_admin() returns true
+                  (for all using ((select has_admin_section('awards')))
+                   with check (...same...))
+                  → insert succeeds only if the caller holds `awards`
 ```
 
 The page never checks admin status itself before calling `db.addAward` —
@@ -67,9 +70,9 @@ it doesn't need to, because:
   `<RequireAdminSection section="awards">` wrapper (hides the page from a
   signed-in admin who hasn't been granted the `awards` section).
 - Even if both of those were somehow bypassed, the **actual** write would
-  still fail server-side, because `is_admin()` re-checks the caller's JWT
-  against the `admins` table on every single call. The UI gating is a
-  convenience, not the enforcement.
+  still fail server-side, because `has_admin_section('awards')` re-checks
+  the caller's JWT against `admins` and their section grants/roles on
+  every call. The UI gating is a convenience, not the enforcement.
 
 ## 3. Authorization flow (sign-in → admin UI)
 
