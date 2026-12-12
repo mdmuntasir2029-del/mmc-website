@@ -1,4 +1,6 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useFrdMode } from "./context/FrdModeContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import DigitalRain from "./components/DigitalRain";
@@ -47,7 +49,23 @@ import AdminFrdCompetitions from "./pages/admin/FrdCompetitions";
 import FestHubDashboard from "./pages/admin/FestHubDashboard";
 import EventParticipants from "./pages/admin/EventParticipants";
 
+/**
+ * The 2026 rebrand (src/styles/rebrand.css) is scoped to
+ * html[data-brand], set only on public routes outside FRD mode, so the
+ * admin panel's light theme and the FRD preview skin are untouched.
+ */
+function useBrandScope() {
+  const { frdMode } = useFrdMode();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const on = !frdMode && !pathname.startsWith("/admin");
+    if (on) document.documentElement.setAttribute("data-brand", "mmc");
+    else document.documentElement.removeAttribute("data-brand");
+  }, [frdMode, pathname]);
+}
+
 function App() {
+  useBrandScope();
   return (
     <>
       <DigitalRain />
