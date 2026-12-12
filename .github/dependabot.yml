@@ -1,12 +1,26 @@
 version: 2
 updates:
+  # Every npm update (major, minor and patch) arrives together as one
+  # pull request each week, instead of one pull request per package.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
     open-pull-requests-limit: 10
+    groups:
+      npm-dependencies:
+        patterns:
+          - "*"
 
+  # GitHub can't mix ecosystems in one pull request, so workflow actions
+  # get their own grouped pull request, on the same day.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
