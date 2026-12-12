@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as db from "../lib/db";
+import ScrollUnveil from "./motion/ScrollUnveil";
 import type { SessionPhoto } from "../lib/types";
 
 const AUTO_ADVANCE_MS = 5000;
@@ -11,7 +12,7 @@ const AUTO_ADVANCE_MS = 5000;
  * stepped through with the prev/next arrows or the dots, same pattern
  * as the About page's ActivitySlideshow.
  */
-export default function HeroSlideshow() {
+export default function HeroSlideshow({ unveil = false }: { unveil?: boolean }) {
   const [photos, setPhotos] = useState<SessionPhoto[]>([]);
   const [index, setIndex] = useState(0);
 
@@ -31,7 +32,7 @@ export default function HeroSlideshow() {
 
   if (photos.length === 0) return null;
 
-  return (
+  const frame = (
     <div className="hero-slideshow-frame">
       <div className="slideshow-viewport hero-slideshow-viewport">
         {photos.map((p, i) => (
@@ -42,7 +43,7 @@ export default function HeroSlideshow() {
             <img
               src={p.imageUrl}
               srcSet={p.imageSrcSet}
-              sizes="(max-width: 820px) 100vw, 820px"
+              sizes={unveil ? "(max-width: 1240px) 100vw, 1240px" : "(max-width: 820px) 100vw, 820px"}
               width={1600}
               height={1200}
               alt={p.caption ?? "Club session photo"}
@@ -92,5 +93,18 @@ export default function HeroSlideshow() {
         </>
       )}
     </div>
+  );
+
+  if (!unveil) return frame;
+
+  // Rebrand: the frame is its own section and opens with the scroll
+  // (see ScrollUnveil). Rendered here, not in Home, so an empty photo
+  // set leaves no empty section behind.
+  return (
+    <section className="brand-photo" aria-label="Club session photos">
+      <div className="container">
+        <ScrollUnveil>{frame}</ScrollUnveil>
+      </div>
+    </section>
   );
 }

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useSiteSections } from "../hooks/useSiteSections";
 import { IconMenu, IconClose } from "./icons";
+import ScrollProgress from "./motion/ScrollProgress";
 
 export default function Navbar() {
   const { isAdmin, signOut } = useAuth();
@@ -10,6 +11,16 @@ export default function Navbar() {
   const location = useLocation();
   const { sections } = useSiteSections();
   const [menuOpen, setMenuOpen] = useState(false);
+  // The bar tightens and darkens once the page has moved, so it holds
+  // the hero lightly and the content firmly.
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Close the mobile menu on every navigation (including clicking a link
   // inside it) instead of leaving it open over the new page.
@@ -23,7 +34,7 @@ export default function Navbar() {
   }
 
   return (
-    <header className="navbar">
+    <header className={scrolled ? "navbar is-scrolled" : "navbar"}>
       <div className="navbar-inner">
         <Link to="/" className="navbar-brand">
           <img src="/logowhite.png" alt="Manarat Mathletes Club logo" width={80} height={54} />
@@ -104,6 +115,7 @@ export default function Navbar() {
           </div>
         )}
       </div>
+      <ScrollProgress />
     </header>
   );
 }

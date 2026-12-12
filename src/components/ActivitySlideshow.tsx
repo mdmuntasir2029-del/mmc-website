@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ScrollUnveil from "./motion/ScrollUnveil";
 import * as db from "../lib/db";
 import type { ActivitySlideshowPhoto } from "../lib/types";
 
@@ -44,6 +45,7 @@ export default function ActivitySlideshow() {
         {photos.length === 0 ? (
           <p className="empty-state">No slideshow photos added yet.</p>
         ) : (
+          <ScrollUnveil>
           <div className="slideshow-frame">
             <div className="slideshow-viewport">
               {photos.map((p, i) => (
@@ -104,6 +106,7 @@ export default function ActivitySlideshow() {
               </>
             )}
           </div>
+          </ScrollUnveil>
         )}
       </div>
     </section>

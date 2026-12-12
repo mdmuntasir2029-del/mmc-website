@@ -1,0 +1,1045 @@
+/* =====================================================================
+   MMC rebrand, 2026
+   ---------------------------------------------------------------------
+   Loaded after global.css. Every rule is scoped to :root[data-brand],
+   which App.tsx (and a pre-paint script in index.html) sets only on
+   public routes outside FRD mode, so the admin panel and the FRD
+   preview skin render exactly as before.
+
+   The palette is untouched: every colour below is an existing token or
+   one of the palette's own RGB values at an alpha:
+     --page-bg / --green-dark-2  #0c4d26  (12, 77, 38)
+     navbar/footer ground        (6, 30, 16), already used by .navbar
+     --green-light               #8fd98a  (143, 217, 138)
+     --green-light-soft          #d7f3d2
+     --green-mid                 #4fbf5f
+     --text-on-dark              #f3f7ef  (243, 247, 239)
+     --text-on-dark-soft         #a9c9ac
+     --ink                       #123319
+
+   What changes is the system around it: a display serif (STIX Two Text,
+   already self-hosted for the math identity) in sentence case with one
+   italic accent per heading, Barlow for text and UI, one content width,
+   one button pair, one card, generous section spacing, and the motion
+   layer (hero waves, scroll moments in src/components/motion/).
+   ===================================================================== */
+
+:root[data-brand] {
+  --font-display: var(--font-heading);
+  --font-ui: var(--font-body-modern);
+
+  --wrap: 1240px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --section-y: clamp(96px, 11vw, 168px);
+
+  --hairline: rgba(243, 247, 239, 0.12);
+  --hairline-strong: rgba(243, 247, 239, 0.26);
+  --ground-glass: rgba(6, 30, 16, 0.72);
+  --card-ground: rgba(12, 77, 38, 0.26);
+  --card-line: rgba(143, 217, 138, 0.16);
+
+  /* One easing family (matches motionTokens.ts) plus a snappier UI curve. */
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --radius-card: 20px;
+  --navbar-h: 72px;
+}
+
+/* ---------- Ground ---------- */
+
+/* The digital rain stays (it is the club's signature) but recedes
+   behind the type instead of competing with it. */
+:root[data-brand] .digital-rain-bg {
+  opacity: 0.4;
+}
+
+:root[data-brand] body {
+  font-family: var(--font-ui);
+  text-rendering: optimizeLegibility;
+}
+
+:root[data-brand] ::selection {
+  background: var(--green-light);
+  color: var(--ink);
+}
+
+/* ---------- Type ---------- */
+
+:root[data-brand] h1,
+:root[data-brand] h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+  color: var(--text-on-dark);
+  text-wrap: balance;
+}
+
+:root[data-brand] h1 {
+  font-size: clamp(2.6rem, 6vw, 5.25rem);
+}
+
+:root[data-brand] h2 {
+  font-size: clamp(2.1rem, 4.4vw, 3.75rem);
+}
+
+:root[data-brand] h3 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+:root[data-brand] p {
+  text-wrap: pretty;
+}
+
+/* Split headings: each word rises out of its own mask. The cell keeps a
+   little room under the baseline so descenders aren't clipped. */
+:root[data-brand] .split-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+
+:root[data-brand] .split-word-inner {
+  display: inline-block;
+  will-change: transform;
+}
+
+:root[data-brand] .split-word-inner.is-accent,
+:root[data-brand] .scrub-word.is-accent {
+  font-style: italic;
+  color: var(--color-accent);
+}
+
+/* Labels: the only uppercase left in the system, small and tracked. */
+:root[data-brand] .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 0.76rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  margin: 0 0 22px;
+}
+
+:root[data-brand] .brand-rule {
+  display: inline-block;
+  width: 32px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
+  flex: none;
+}
+
+/* ---------- Layout ---------- */
+
+:root[data-brand] .container,
+:root[data-brand] .navbar-inner {
+  max-width: var(--wrap);
+  padding-inline: var(--gutter);
+}
+
+:root[data-brand] .section {
+  padding-block: var(--section-y);
+}
+
+/* Inner-page title blocks (Announcements, Fests, Hall of Fame, ...):
+   left-aligned on the content edge like the rest of the system, with a
+   one-time entrance on load. */
+:root[data-brand] .section-heading {
+  text-align: left;
+  max-width: 56rem;
+  margin: 0 0 clamp(40px, 5vw, 72px);
+}
+
+:root[data-brand] .section-heading p {
+  font-size: 1.12rem;
+  line-height: 1.6;
+  max-width: 46ch;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .section-heading--row {
+  max-width: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-brand] .section-heading > * {
+    animation: brand-rise 0.9s var(--ease-luxe) both;
+  }
+  :root[data-brand] .section-heading > :nth-child(2) {
+    animation-delay: 0.07s;
+  }
+  :root[data-brand] .section-heading > :nth-child(3) {
+    animation-delay: 0.13s;
+  }
+  :root[data-brand] .section-heading > :nth-child(n + 4) {
+    animation-delay: 0.18s;
+  }
+}
+
+@keyframes brand-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Navbar ---------- */
+
+:root[data-brand] .navbar {
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: background-color 0.35s var(--ease-ui), border-color 0.35s var(--ease-ui),
+    backdrop-filter 0.35s var(--ease-ui);
+}
+
+:root[data-brand] .navbar.is-scrolled {
+  background: var(--ground-glass);
+  border-bottom-color: var(--hairline);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+:root[data-brand] .navbar-inner {
+  padding-block: 12px;
+  transition: padding 0.35s var(--ease-ui);
+}
+
+:root[data-brand] .navbar.is-scrolled .navbar-inner {
+  padding-block: 6px;
+}
+
+:root[data-brand] .navbar-brand img {
+  height: 46px;
+}
+
+:root[data-brand] .navbar-brand-text {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.05rem;
+  letter-spacing: 0;
+  line-height: 1.1;
+}
+
+:root[data-brand] .navbar-links {
+  gap: 6px;
+}
+
+:root[data-brand] .navbar-links a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--text-on-dark-soft);
+  transition: color 0.2s var(--ease-ui);
+}
+
+/* Underline draws from the left on hover. */
+:root[data-brand] .navbar-links a::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  height: 1px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .navbar-links a:hover {
+    color: var(--text-on-dark);
+  }
+  :root[data-brand] .navbar-links a:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+:root[data-brand] .scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-accent);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+
+/* ---------- Buttons: one pair ---------- */
+
+:root[data-brand] .brand-btn,
+:root[data-brand] .btn-ghost-light,
+:root[data-brand] .btn-ghost,
+:root[data-brand] .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 28px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-ui), background-color 0.22s var(--ease-ui),
+    color 0.22s var(--ease-ui), border-color 0.22s var(--ease-ui), box-shadow 0.22s var(--ease-ui);
+}
+
+:root[data-brand] .btn-sm {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 0.9rem;
+}
+
+/* Solid: the accent green with ink text. */
+:root[data-brand] .brand-btn--solid,
+:root[data-brand] .btn-primary {
+  background: var(--green-light);
+  color: var(--ink);
+  border: 1px solid var(--green-light);
+  box-shadow: 0 10px 30px -12px rgba(143, 217, 138, 0.55);
+}
+
+/* Line: a hairline outline on the dark ground. */
+:root[data-brand] .brand-btn--line,
+:root[data-brand] .btn-ghost-light,
+:root[data-brand] .btn-ghost,
+:root[data-brand] .btn-secondary {
+  background: transparent;
+  color: var(--text-on-dark);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .brand-btn:hover,
+  :root[data-brand] .btn-ghost-light:hover,
+  :root[data-brand] .btn-ghost:hover,
+  :root[data-brand] .btn:hover {
+    transform: translateY(-2px);
+  }
+  :root[data-brand] .brand-btn--solid:hover,
+  :root[data-brand] .btn-primary:hover {
+    background: var(--green-light-soft);
+    border-color: var(--green-light-soft);
+    color: var(--ink);
+  }
+  :root[data-brand] .brand-btn--line:hover,
+  :root[data-brand] .btn-ghost-light:hover,
+  :root[data-brand] .btn-ghost:hover,
+  :root[data-brand] .btn-secondary:hover {
+    background: rgba(143, 217, 138, 0.08);
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+}
+
+:root[data-brand] .brand-btn:active,
+:root[data-brand] .btn-ghost-light:active,
+:root[data-brand] .btn-ghost:active,
+:root[data-brand] .btn:active {
+  transform: scale(0.97);
+  transition-duration: 0.08s;
+}
+
+:root[data-brand] .btn:disabled {
+  opacity: 0.5;
+  transform: none;
+}
+
+/* The danger button keeps its own meaning, in the new shape. */
+:root[data-brand] .btn-danger {
+  background: #fdecec;
+  color: #c0392b;
+  border: 1px solid #fdecec;
+}
+
+/* Links: sentence case, an underline that draws to full on hover. */
+:root[data-brand] .text-link {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--color-accent);
+  border-bottom: none;
+  padding-bottom: 4px;
+  background-image: linear-gradient(var(--color-accent), var(--color-accent)),
+    linear-gradient(var(--color-accent-border), var(--color-accent-border));
+  background-size: 0% 1px, 100% 1px;
+  background-position: 0 100%, 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 0.45s var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .text-link:hover {
+    background-size: 100% 1px, 100% 1px;
+  }
+}
+
+/* ---------- Home: hero ---------- */
+
+:root[data-brand] .brand-hero {
+  padding: 0;
+  min-height: calc(100vh - var(--navbar-h));
+  min-height: calc(100svh - var(--navbar-h));
+  display: flex;
+}
+
+:root[data-brand] .brand-hero-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-top: clamp(48px, 9vh, 120px);
+  padding-bottom: clamp(32px, 6vh, 64px);
+}
+
+:root[data-brand] .brand-hero-title {
+  font-size: clamp(3.1rem, 8.6vw, 8.5rem);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  max-width: 13.5ch;
+  margin: 0;
+}
+
+:root[data-brand] .brand-hero-lede {
+  max-width: 44ch;
+  margin: clamp(24px, 4vh, 40px) 0 0;
+  font-size: clamp(1.08rem, 1.3vw, 1.28rem);
+  line-height: 1.6;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .brand-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+:root[data-brand] .brand-facts {
+  list-style: none;
+  margin: clamp(48px, 9vh, 96px) 0 0;
+  padding: 26px 0 0;
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+:root[data-brand] .brand-facts li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root[data-brand] .brand-fact-value {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  color: var(--text-on-dark);
+  letter-spacing: -0.01em;
+}
+
+:root[data-brand] .brand-fact-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-on-dark-soft);
+}
+
+/* ---------- Scroll moment: photo unveil ---------- */
+
+:root[data-brand] .brand-photo {
+  padding: clamp(24px, 4vw, 56px) 0 0;
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-brand] .unveil {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  will-change: clip-path;
+}
+
+:root[data-brand] .unveil-inner {
+  will-change: transform;
+}
+
+:root[data-brand] .unveil .hero-slideshow-frame,
+:root[data-brand] .unveil .slideshow-frame {
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:root[data-brand] .unveil .hero-slideshow-viewport {
+  aspect-ratio: 16 / 8;
+}
+
+@media (max-width: 640px) {
+  :root[data-brand] .unveil .hero-slideshow-viewport {
+    aspect-ratio: 4 / 5;
+  }
+}
+
+/* ---------- Scroll moment: the statement ---------- */
+
+:root[data-brand] .brand-statement .eyebrow {
+  margin-bottom: 36px;
+}
+
+:root[data-brand] .word-scrub {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 4.3vw, 3.7rem);
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  color: var(--text-on-dark);
+  max-width: 24ch;
+  margin: 0;
+}
+
+:root[data-brand] .scrub-word {
+  will-change: opacity;
+}
+
+/* ---------- Cards: one style ---------- */
+
+:root[data-brand] .card {
+  background: var(--card-ground);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-card);
+  padding: 28px;
+  box-shadow: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.3s var(--ease-ui), border-color 0.3s var(--ease-ui),
+    background-color 0.3s var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .card:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-accent-border);
+    box-shadow: none;
+  }
+}
+
+:root[data-brand] .card h3 {
+  font-size: 1.45rem;
+  color: var(--text-on-dark);
+  margin-bottom: 10px;
+}
+
+:root[data-brand] .card p {
+  font-size: 0.98rem;
+  line-height: 1.6;
+  margin: 0;
+}
+
+:root[data-brand] .card-icon {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1px solid var(--card-line);
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+/* ---------- Home: the lineup (pinned sine-wave scrub, kept) ---------- */
+
+:root[data-brand] .section-lineup {
+  background: transparent;
+  padding-block: clamp(40px, 6vh, 72px);
+}
+
+:root[data-brand] .lineup-head {
+  align-items: flex-end;
+  margin-bottom: 8px;
+}
+
+:root[data-brand] .lineup-head h2 {
+  margin: 0;
+  font-size: clamp(2.1rem, 4vw, 3.4rem);
+}
+
+:root[data-brand] .lineup-head .eyebrow {
+  margin-bottom: 18px;
+}
+
+:root[data-brand] .lineup-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 26px;
+}
+
+:root[data-brand] .card-index {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1rem;
+  color: var(--text-on-dark-soft);
+}
+
+/* The lineup cards sit on the wave via --rest-y; their hover lift has to
+   keep that offset, or the card jumps off the curve. */
+:root[data-brand] .lineup-card {
+  transition: opacity 0.6s ease, transform 0.9s var(--ease-luxe), border-color 0.3s var(--ease-ui);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .lineup-card.is-in:hover {
+    transform: translateY(calc(var(--rest-y, 0px) - 2px));
+  }
+}
+
+:root[data-brand] .sine-wave-track {
+  stroke: rgba(243, 247, 239, 0.14);
+  stroke-width: 1.5;
+}
+
+:root[data-brand] .sine-wave-draw {
+  stroke-width: 2.5;
+}
+
+/* ---------- Home: closing link ---------- */
+
+:root[data-brand] .brand-close {
+  border-top: 1px solid var(--hairline);
+}
+
+:root[data-brand] .brand-close-link {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: clamp(24px, 4vw, 64px);
+  color: inherit;
+}
+
+:root[data-brand] .brand-close-link h2 {
+  font-size: clamp(2.6rem, 7vw, 6.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  max-width: 14ch;
+  margin: 0;
+}
+
+:root[data-brand] .brand-close-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 64px;
+  padding: 8px 8px 8px 28px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: rgba(6, 30, 16, 0.4);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color 0.3s var(--ease-ui), background-color 0.3s var(--ease-ui),
+    transform 0.18s var(--ease-ui);
+}
+
+:root[data-brand] .brand-close-cta-label {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+  color: var(--text-on-dark);
+  white-space: nowrap;
+}
+
+:root[data-brand] .brand-close-cta-icon {
+  position: relative;
+  display: inline-block;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--green-light);
+  color: var(--ink);
+  transition: background-color 0.3s var(--ease-ui);
+}
+
+:root[data-brand] .brand-close-cta-icon svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -10px 0 0 -10px;
+  transition: transform 0.45s var(--ease-luxe);
+}
+
+:root[data-brand] .brand-close-cta-icon svg + svg {
+  transform: translateX(-48px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .brand-close-link:hover .brand-close-cta {
+    border-color: var(--color-accent-border);
+    background: rgba(143, 217, 138, 0.08);
+  }
+  :root[data-brand] .brand-close-link:hover .brand-close-cta-icon {
+    background: var(--green-light-soft);
+  }
+  :root[data-brand] .brand-close-link:hover .brand-close-cta-icon svg {
+    transform: translateX(48px);
+  }
+  :root[data-brand] .brand-close-link:hover .brand-close-cta-icon svg + svg {
+    transform: translateX(0);
+  }
+}
+
+:root[data-brand] .brand-close-link:active .brand-close-cta {
+  transform: scale(0.97);
+  transition-duration: 0.08s;
+}
+
+:root[data-brand] .brand-close-link:focus-visible {
+  outline: none;
+}
+
+:root[data-brand] .brand-close-link:focus-visible .brand-close-cta {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* ---------- About ---------- */
+
+:root[data-brand] .section-about {
+  background: transparent;
+  padding-top: clamp(72px, 10vw, 144px);
+}
+
+:root[data-brand] .about-grid {
+  align-items: end;
+  gap: clamp(40px, 6vw, 96px);
+}
+
+:root[data-brand] .about-text h1 {
+  font-size: clamp(2.8rem, 6.4vw, 5.75rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  margin-bottom: 28px;
+}
+
+:root[data-brand] .about-text p:not(.eyebrow) {
+  font-size: 1.12rem;
+  line-height: 1.65;
+  max-width: 46ch;
+}
+
+:root[data-brand] .info-grid {
+  border-radius: var(--radius-card);
+  border: 1px solid var(--card-line);
+  background: var(--card-ground);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+
+:root[data-brand] .info-value {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+:root[data-brand] .info-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ---------- Footer ---------- */
+
+:root[data-brand] .footer {
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid var(--hairline);
+  background: rgba(6, 30, 16, 0.78);
+  box-shadow: none;
+  padding: clamp(72px, 9vw, 120px) 0 28px;
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .footer-grid {
+  gap: clamp(32px, 5vw, 72px);
+  padding-bottom: 0;
+}
+
+:root[data-brand] .footer-brand {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.35rem;
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .footer-col-title {
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+
+:root[data-brand] .footer-desc,
+:root[data-brand] .footer-address,
+:root[data-brand] .footer-contact-label,
+:root[data-brand] .footer-bottom {
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .footer-quicklinks a,
+:root[data-brand] .footer-social,
+:root[data-brand] .footer-contact-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 1rem;
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .footer-quicklinks {
+  gap: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .footer-quicklinks a:hover,
+  :root[data-brand] .footer-social:hover,
+  :root[data-brand] .footer-contact-link:hover {
+    color: var(--color-accent);
+  }
+}
+
+:root[data-brand] .footer-bottom {
+  margin-top: 28px;
+  border-top-color: var(--hairline);
+}
+
+/* ---------- Light surfaces ----------
+   Cards, forms and modals that sit on --white/--cream keep dark ink:
+   the light heading colour above is for the dark ground only. */
+:root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
+    .report-issue-modal, .article-card, .pub-resource-item, .award-stop,
+    .scrapbook-card, .panel, .stat-card) :is(h1, h2, h3, h4) {
+  color: var(--green-dark-2);
+}
+
+:root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
+    .report-issue-modal, .panel) :is(.btn-ghost, .btn-ghost-light, .btn-secondary) {
+  color: var(--ink);
+  border-color: rgba(18, 51, 25, 0.24);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
+      .report-issue-modal, .panel) :is(.btn-ghost, .btn-ghost-light, .btn-secondary):hover {
+    color: var(--green-dark);
+    border-color: var(--green-dark);
+    background: rgba(21, 122, 61, 0.06);
+  }
+}
+
+:root[data-brand] .access-card h1 {
+  font-size: clamp(2.2rem, 4vw, 3rem);
+}
+
+:root[data-brand] .section-heading h1,
+:root[data-brand] .section-heading h2 {
+  margin-bottom: 18px;
+}
+
+:root[data-brand] .announcements-view-toggle {
+  justify-content: flex-start;
+}
+
+/* Segmented tabs (Club Publications, Announcements views): one look. */
+:root[data-brand] .pub-tabs {
+  padding-top: clamp(40px, 6vw, 72px);
+}
+
+:root[data-brand] .pub-tab,
+:root[data-brand] .announcements-view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: transparent;
+  color: var(--text-on-dark-soft);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  box-shadow: none;
+  transition: background-color 0.22s var(--ease-ui), color 0.22s var(--ease-ui), border-color 0.22s var(--ease-ui);
+}
+
+:root[data-brand] .pub-tab.active,
+:root[data-brand] .announcements-view-toggle button.is-active {
+  background: var(--green-light);
+  border-color: var(--green-light);
+  color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-brand] .pub-tab:not(.active):hover,
+  :root[data-brand] .announcements-view-toggle button:not(.is-active):hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent);
+  }
+}
+
+:root[data-brand] .pub-tabs + * .section {
+  padding-top: clamp(48px, 6vw, 88px);
+}
+
+/* ---------- Responsive ---------- */
+
+/* Stacked lineup: the wave offset is set inline per card (Home.tsx), and
+   an inline custom property outranks global.css's `--rest-y: 0px` reset
+   for this width, so cards 1 and 4 kept a -55px lift and overlapped
+   their neighbours. Set the transforms directly instead. */
+@media (max-width: 900px) {
+  :root[data-brand] .lineup-card {
+    transform: translateY(40px);
+  }
+  :root[data-brand] .lineup-card.is-in,
+  :root[data-brand] .lineup-card.is-in:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 860px) {
+  :root[data-brand] .navbar {
+    background: var(--ground-glass);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border-bottom-color: var(--hairline);
+  }
+
+  /* The menu opens as a full-height panel with the links set large. */
+  :root[data-brand] .navbar-menu {
+    background: rgba(6, 30, 16, 0.98);
+  }
+
+  :root[data-brand] .navbar-menu.is-open {
+    max-height: calc(100vh - var(--navbar-h));
+    max-height: calc(100dvh - var(--navbar-h));
+    height: calc(100dvh - var(--navbar-h));
+  }
+
+  :root[data-brand] .navbar-links {
+    padding: 16px var(--gutter);
+  }
+
+  :root[data-brand] .navbar-links a {
+    min-height: 60px;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    color: var(--text-on-dark);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  :root[data-brand] .navbar-links a::after {
+    display: none;
+  }
+
+  :root[data-brand] .brand-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 28px;
+  }
+
+  :root[data-brand] .brand-close-link {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 560px) {
+  :root[data-brand] .brand-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  :root[data-brand] .brand-hero-actions .brand-btn {
+    width: 100%;
+  }
+
+  :root[data-brand] .card {
+    padding: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-brand] .lineup-card,
+  :root[data-brand] .lineup-card.is-in {
+    opacity: 1;
+    transform: none;
+  }
+  :root[data-brand] .brand-btn,
+  :root[data-brand] .btn,
+  :root[data-brand] .btn-ghost,
+  :root[data-brand] .btn-ghost-light,
+  :root[data-brand] .card,
+  :root[data-brand] .brand-close-cta,
+  :root[data-brand] .brand-close-cta-icon {
+    transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+  }
+  /* Reduced motion: the arrow stays put; the hover reads through colour. */
+  :root[data-brand] .brand-close-cta-icon svg {
+    transition: none;
+  }
+  :root[data-brand] .brand-close-cta-icon svg + svg {
+    display: none;
+  }
+  :root[data-brand] .brand-close-link:hover .brand-close-cta-icon svg {
+    transform: none;
+  }
+  :root[data-brand] .brand-btn:hover,
+  :root[data-brand] .btn:hover,
+  :root[data-brand] .card:hover,
+  :root[data-brand] .brand-btn:active,
+  :root[data-brand] .btn:active {
+    transform: none;
+  }
+}
