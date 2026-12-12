@@ -2,9 +2,8 @@
    MMC rebrand, 2026
    ---------------------------------------------------------------------
    Loaded after global.css. Every rule is scoped to :root[data-brand],
-   which App.tsx (and a pre-paint script in index.html) sets only on
-   public routes outside FRD mode, so the admin panel and the FRD
-   preview skin render exactly as before.
+   which App.tsx (and a pre-paint script in index.html) sets on every
+   public route, so the admin panel keeps its own light theme.
 
    The palette is untouched: every colour below is an existing token or
    one of the palette's own RGB values at an alpha:
@@ -1041,5 +1040,302 @@
   :root[data-brand] .brand-btn:active,
   :root[data-brand] .btn:active {
     transform: none;
+  }
+}
+
+/* ---------- Home: Problem of the Day ---------- */
+
+:root[data-brand] .potd-head,
+:root[data-brand] .competitions-head {
+  margin-bottom: clamp(32px, 4vw, 56px);
+}
+
+:root[data-brand] .potd-head .eyebrow,
+:root[data-brand] .competitions-head .eyebrow {
+  margin-bottom: 18px;
+}
+
+:root[data-brand] .potd-head h2,
+:root[data-brand] .competitions-head h2 {
+  margin: 0;
+  font-size: clamp(2.1rem, 4vw, 3.4rem);
+}
+
+:root[data-brand] .potd-panel {
+  max-width: 56rem;
+  padding-top: clamp(28px, 3vw, 40px);
+  border-top: 1px solid var(--hairline-strong);
+}
+
+:root[data-brand] .potd-statement {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  line-height: 1.45;
+  color: var(--text-on-dark);
+  text-wrap: pretty;
+}
+
+:root[data-brand] .potd-hints {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+:root[data-brand] .potd-hint {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  gap: 16px;
+  line-height: 1.6;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .potd-hint-mark {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--color-accent);
+}
+
+:root[data-brand] .potd-hint-btn {
+  background-color: transparent;
+  border: 0;
+  padding: 0 0 4px;
+  cursor: pointer;
+}
+
+:root[data-brand] .potd-check {
+  margin-top: 36px;
+  display: flex;
+  gap: 12px;
+  max-width: 32rem;
+}
+
+:root[data-brand] .potd-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: rgba(6, 30, 16, 0.55);
+  color: var(--text-on-dark);
+  font: inherit;
+  font-size: 1rem;
+  transition: border-color 0.2s var(--ease-ui);
+}
+
+:root[data-brand] .potd-input::placeholder {
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .potd-input:focus {
+  border-color: var(--color-accent);
+}
+
+:root[data-brand] .potd-status {
+  min-height: 1.6em;
+  margin: 14px 0 0;
+  font-weight: 600;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .potd-status[data-state="correct"] {
+  color: var(--green-light);
+}
+
+:root[data-brand] .potd-solution {
+  margin-top: 24px;
+  padding: 24px 28px;
+  border-radius: var(--radius-card);
+  background: var(--card-ground);
+  border: 1px solid var(--card-line);
+  line-height: 1.7;
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .potd-solution-label,
+:root[data-brand] .comp-label {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+/* ---------- Home: Competitions ---------- */
+
+:root[data-brand] .competitions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+}
+
+:root[data-brand] .comp-card {
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-brand] .comp-card h3 {
+  margin: 0 0 6px;
+}
+
+:root[data-brand] .comp-date {
+  font-size: 0.95rem;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .comp-countdown-row {
+  margin-top: auto;
+  padding-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+:root[data-brand] .comp-countdown-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+:root[data-brand] .comp-countdown-num {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .comp-countdown-unit {
+  font-size: 0.8rem;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .comp-rankings-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+:root[data-brand] .comp-rankings-list li {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+:root[data-brand] .comp-rankings-list li:last-child {
+  border-bottom: 0;
+}
+
+:root[data-brand] .comp-rank {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .comp-rank-name {
+  font-weight: 500;
+  color: var(--text-on-dark);
+  overflow-wrap: anywhere;
+}
+
+:root[data-brand] .comp-rank-score {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
+}
+
+:root[data-brand] .comp-more {
+  margin-top: 20px;
+  align-self: flex-start;
+}
+
+:root[data-brand] .comp-archive {
+  grid-column: 1 / -1;
+}
+
+:root[data-brand] .comp-archive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  column-gap: 48px;
+}
+
+:root[data-brand] .comp-archive-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+:root[data-brand] .comp-archive-name {
+  font-weight: 600;
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .comp-archive-year {
+  font-size: 0.88rem;
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .comp-archive-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ---------- About: extra lineup details ---------- */
+
+:root[data-brand] .lineup-person-meta {
+  margin-top: 10px;
+  font-size: 0.88rem;
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .lineup-person-meta span {
+  display: block;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-on-dark-soft);
+}
+
+/* Hints and the solution arrive with the same rise as everything else. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-brand] .potd-hint,
+  :root[data-brand] .potd-solution {
+    animation: brand-rise 0.6s var(--ease-luxe) both;
+  }
+}
+
+@media (max-width: 560px) {
+  :root[data-brand] .potd-check {
+    flex-direction: column;
+  }
+
+  :root[data-brand] .potd-hint {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  :root[data-brand] .comp-countdown-row {
+    gap: 8px;
+  }
+
+  :root[data-brand] .comp-archive-item {
+    flex-wrap: wrap;
   }
 }

@@ -92,14 +92,13 @@ obvious at a glance where a given control's effect shows up:
 | Group | Pages |
 |---|---|
 | *(ungrouped)* | Dashboard |
-| Home | Session Photos (Hero), Announcements |
+| Home | Session Photos (Hero), Announcements, Problem of the Day, Competitions & Archive |
 | About | Activity Slideshow, Testimonials |
 | Hall of Fame | Hall of Fame Roster |
 | Awards | Awards |
 | Club Publications | Articles, Resources |
 | Leaderboards | Leaderboards |
 | Site-wide | Club Activity Log, Executive Forum, Olympiad Registrations, Site Sections |
-| FRD Mode | Problem of the Day, Competitions & Archive |
 | Super Admin | Admin Roles, Issue Reports |
 
 Each item is filtered live against `canAccess(section)` (or
@@ -107,10 +106,9 @@ Each item is filtered live against `canAccess(section)` (or
 disappears if none of its items are visible to the current admin, so a
 limited admin's sidebar only ever shows what they can actually open.
 
-The **FRD Mode Preview** toggle also lives in this sidebar, below the nav
-groups — see [frontend.md](frontend.md#frd-mode). It's unrelated to the
-permission system above: every admin can flip it for themselves, it's not
-gated by any `AdminSection`.
+The two section keys `frd_problem_of_the_day` and `frd_competitions` keep
+their old names even though FRD mode is retired, because grants, roles
+and RLS policies refer to them; only their labels changed.
 
 ## Adding a new admin-managed feature
 

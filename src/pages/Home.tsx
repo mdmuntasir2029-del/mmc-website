@@ -6,10 +6,10 @@ import SineWave from "../components/SineWave";
 import SplitHeading from "../components/motion/SplitHeading";
 import Reveal from "../components/motion/Reveal";
 import WordScrub from "../components/motion/WordScrub";
-import FrdHome from "./FrdHome";
+import ProblemOfTheDay from "../components/ProblemOfTheDay";
+import Competitions from "../components/Competitions";
 import { useScrollScrub, usePinnedScrollEnabled } from "../hooks/useScrollScrub";
 import { useSiteSections } from "../hooks/useSiteSections";
-import { useFrdMode } from "../context/FrdModeContext";
 import { IconTrophy, IconBook, IconUsers } from "../components/icons";
 
 const HIGHLIGHTS = [
@@ -47,7 +47,6 @@ const waveRestY = (i: number, count: number) =>
 const revealAt = (i: number, count: number) => (i + 0.35) / count;
 
 export default function Home() {
-  const { frdMode } = useFrdMode();
   const pinned = usePinnedScrollEnabled();
   const { sections } = useSiteSections();
   const lineupScrub = useScrollScrub(pinned);
@@ -56,11 +55,6 @@ export default function Home() {
   // cards are simply shown — no scroll-reveal gate, so they can't get
   // stuck invisible if an observer never fires.
   const lineupProgress = pinned ? lineupScrub.progress : 1;
-
-  // All hooks above run unconditionally on every render regardless of
-  // frdMode, so this early return never violates the rules of hooks —
-  // it just skips the (unused, in that case) default-theme markup below.
-  if (frdMode) return <FrdHome />;
 
   return (
     <div className={pinned ? "home-page home-page--pinned" : "home-page"}>
@@ -197,6 +191,10 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {sections.problem_of_the_day && <ProblemOfTheDay />}
+
+      {sections.competitions && <Competitions />}
 
       {sections.announcements && <AnnouncementsPanel />}
 

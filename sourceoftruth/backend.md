@@ -87,13 +87,13 @@ writes registrations.
 | `leaderboards` / `leaderboard_entries` | `game`, `played_on` / `player_name`, `score` | Standard pattern, one-to-many via `leaderboard_id` |
 | `awards` | `name`, `achievement`, `initials`, `image_path` | Standard pattern. `image_path` optional — falls back to an initials avatar. |
 | `activity_slideshow_photos` | `week_label`, `photo_date`, `image_path`, `caption` | Standard pattern. Independent photo set from `session_photos`, also week-organized. |
-| `hall_of_fame_entries` | `name`, `role_title`, `session_year`, `image_path`, `display_order`, `favorite_constant`, `research_area` | Standard pattern. The last two columns are only used by the FRD mode Executive Board module. |
+| `hall_of_fame_entries` | `name`, `role_title`, `session_year`, `image_path`, `display_order`, `favorite_constant`, `research_area` | Standard pattern. The last two columns are optional and show on About's Current Year Lineup cards. |
 | `testimonials` | `quote`, `person_name`, `person_role` | Standard pattern |
 | `announcements` | `image_path`, `caption`, `image_width`, `image_height`, `embed_url`, `description`, `likes_count` | Standard pattern. See [data-flow.md](data-flow.md#4-file-upload-with-real-dimensions-announcements) for why the dimension columns exist. |
 | `announcement_comments` | `announcement_id` (FK, cascade delete), `author_name`, `message` | Public select **and** insert (open comments, no accounts); only admins can delete (moderation) |
 | `issue_reports` | `kind` (`bug`\|`suggestion`), `message`, `reporter_email` | Public can `insert` only; only the **super admin** (not every admin) can `select`/`delete` |
 | `problem_of_the_day` | `problem_date` (unique), `latex_problem`, `hints` (`text[]`), `answer_text`, `solution_text` | Standard pattern. Newest `problem_date` is treated as "today's." |
-| `upcoming_competitions` | `name`, `event_date` | Standard pattern. Powers the FRD Competition Bento's countdown. |
+| `upcoming_competitions` | `name`, `event_date` | Standard pattern. Powers the countdown in the home page Competitions section. |
 | `competition_archive` | `contest_name`, `contest_year`, `paper_path`, `solution_path` | Standard pattern. Files live in the **private** `mmc-files` bucket (signed URLs), unlike most image content. |
 | `site_sections` | `key` (PK), `visible`, `updated_at` | Public select (every visitor needs to know what to render) + admin write |
 
@@ -124,7 +124,7 @@ Two buckets, both created idempotently via
 
 | Bucket | Public? | Used for | Policies |
 |---|---|---|---|
-| `mmc-files` | No | Activity log docs, Resources files, Article attachments, FRD Competition Archive papers/solutions | `mmc_files_admin_read` (admins only, any folder) + `mmc_files_public_read_articles` (anyone, but **only** the `articles/` folder) + `mmc_files_admin_write`/`mmc_files_admin_delete` |
+| `mmc-files` | No | Activity log docs, Resources files, Article attachments, Competition Archive papers/solutions | `mmc_files_admin_read` (admins only, any folder) + `mmc_files_public_read_articles` (anyone, but **only** the `articles/` folder) + `mmc_files_admin_write`/`mmc_files_admin_delete` |
 | `mmc-public` | Yes | Session photos, Awards photos, Activity Slideshow photos, Hall of Fame photos, Announcement images | No read policy needed — reads are open because the bucket itself is public. `mmc_public_admin_write`/`mmc_public_admin_delete` gate writes. |
 
 Storage policies are **bucket-wide, not per-table** — `mmc-public` holds

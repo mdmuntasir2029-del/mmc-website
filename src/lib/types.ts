@@ -117,7 +117,7 @@ export interface HallOfFameEntry {
   /** srcset value covering several widths, for responsive <img> sizing. */
   imageSrcSet: string | null;
   displayOrder: number;
-  /** Only ever set/shown for the FRD mode Executive Board module. */
+  /** Optional extras, shown on the About page's Current Year Lineup cards. */
   favoriteConstant: string | null;
   researchArea: string | null;
   createdAt: string;
@@ -173,8 +173,8 @@ export interface AnnouncementComment {
   createdAt: string;
 }
 
-/** A "Problem of the Day" entry for FRD mode's terminal — the newest
- *  row is treated as today's. */
+/** A "Problem of the Day" entry for the home page — the newest row is
+ *  treated as today's. */
 export interface ProblemOfTheDay {
   id: string;
   problemDate: string;
@@ -185,7 +185,7 @@ export interface ProblemOfTheDay {
   createdAt: string;
 }
 
-/** An upcoming competition, for the FRD Competition Bento's countdown. */
+/** An upcoming competition, for the home page Competitions countdown. */
 export interface UpcomingCompetition {
   id: string;
   name: string;
@@ -193,8 +193,8 @@ export interface UpcomingCompetition {
   createdAt: string;
 }
 
-/** A past contest's paper + (optional) solution key, for the FRD
- *  Competition Archive bento. Files are downloaded via signed URL from
+/** A past contest's paper + (optional) solution key, for the home page
+ *  Competitions archive. Files are downloaded via signed URL from
  *  the private mmc-files bucket, same as Articles/Resources. */
 export interface CompetitionArchiveEntry {
   id: string;
@@ -326,6 +326,9 @@ export type AdminSection =
   | "hall_of_fame_entries"
   | "testimonials"
   | "announcements"
+  // The two `frd_` keys are stored in the database (grants, roles and
+  // RLS policies); they predate FRD mode being folded into the main
+  // design and are kept so existing permissions keep matching.
   | "frd_problem_of_the_day"
   | "frd_competitions"
   | "fests_events"
@@ -345,8 +348,8 @@ export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
   hall_of_fame_entries: "Hall of Fame Roster",
   testimonials: "Testimonials (About)",
   announcements: "Announcements (Home)",
-  frd_problem_of_the_day: "Problem of the Day (FRD mode)",
-  frd_competitions: "Competitions & Archive (FRD mode)",
+  frd_problem_of_the_day: "Problem of the Day",
+  frd_competitions: "Competitions & Archive",
   fests_events: "Fests & Events",
   event_registrations: "Event Participants",
 };
@@ -356,6 +359,8 @@ export type SectionKey =
   | "about"
   | "session_photos"
   | "lineup"
+  | "problem_of_the_day"
+  | "competitions"
   | "activity_slideshow"
   | "awards"
   | "articles"
@@ -371,6 +376,8 @@ export const SECTION_KEYS: SectionKey[] = [
   "about",
   "session_photos",
   "lineup",
+  "problem_of_the_day",
+  "competitions",
   "activity_slideshow",
   "awards",
   "articles",
@@ -387,6 +394,8 @@ export const SECTION_LABELS: Record<SectionKey, { title: string; desc: string }>
   about: { title: "About Page", desc: "The /about page and its navbar/footer link — the whole page, including the sub-sections below." },
   session_photos: { title: "Hero Photo Slideshow", desc: "Home page — the latest session's photos, running behind the hero text." },
   lineup: { title: "How We Meet & Compete", desc: "Home page — the weekly sessions / contests cards." },
+  problem_of_the_day: { title: "Problem of the Day", desc: "Home page — the latest problem, with hints and an answer check. Hidden automatically while there's no problem posted." },
+  competitions: { title: "Competitions", desc: "Home page — the next contest's countdown, the top of the first leaderboard and the past-paper archive. Hidden automatically while all three are empty." },
   activity_slideshow: { title: "Activity Slideshow", desc: "About page — the admin-managed photo slideshow, organized by week." },
   awards: { title: "Awards Page", desc: "The /awards page and its navbar/footer link." },
   articles: { title: "Club Publications — Articles", desc: "The /club-publications/articles tab, and the \"Read some of our articles\" link on Home." },
@@ -412,6 +421,8 @@ export const SECTION_DEFAULT_VISIBLE: Record<SectionKey, boolean> = {
   about: true,
   session_photos: true,
   lineup: true,
+  problem_of_the_day: true,
+  competitions: true,
   activity_slideshow: true,
   awards: true,
   articles: true,

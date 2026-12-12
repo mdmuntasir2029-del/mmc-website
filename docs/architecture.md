@@ -31,8 +31,7 @@ src/
                      panels used by more than one page).
   context/          React context providers — AuthContext (session/admin
                      state), SiteSectionsContext (which public sections
-                     are toggled on), FrdModeContext (the personal FRD
-                     design-mode preview toggle).
+                     are toggled on).
   hooks/            Small reusable hooks (useSiteSections, useScrollScrub).
   lib/              Framework-agnostic logic: db.ts and auth.ts are the
                      ONLY files that call Supabase directly; types.ts has
@@ -78,24 +77,12 @@ Resources, ...) from **Site Sections** in the admin panel without a
 deploy. Every public page checks `useSiteSections()` and renders
 `SectionUnavailable` if its section is off.
 
-## FRD design mode
+## FRD design mode (retired)
 
-`FrdModeContext` provides an alternate, from-scratch visual theme
-("FRD mode") toggled on via `data-theme="frd"` on `<html>`. It's
-deliberately:
-
-- **Personal, not sitewide** — stored in `localStorage`
-  (`mmc_frd_mode`), visible only in the browser that flipped it on. It
-  never changes what an ordinary visitor sees.
-- **Route-scoped** — the attribute is never applied under `/admin`, so
-  the admin dashboard (where the toggle itself lives) always renders in
-  the normal light theme regardless of the toggle's state.
-
-Almost the entire re-theme is a single `:root[data-theme="frd"] { ... }`
-CSS custom-property remap in `global.css` — component CSS reads the same
-`var(--...)` tokens either way. Only Home gets a structurally different
-layout in FRD mode (`src/pages/FrdHome.tsx`); every other page keeps its
-normal layout and content, just re-colored/re-fonted.
+FRD mode was a per-browser preview design. It has been folded into the
+main design: its theme, pre-loader and loading overlays are gone, and
+its Problem of the Day and Competitions modules now sit on the normal
+home page. See `sourceoftruth/frontend.md` ("FRD mode (retired)").
 
 ## Hosting / deploys
 

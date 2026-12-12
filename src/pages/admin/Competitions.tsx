@@ -7,7 +7,7 @@ function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
-export default function AdminFrdCompetitions() {
+export default function AdminCompetitions() {
   const [tab, setTab] = useState<"upcoming" | "archive">("upcoming");
 
   const [upcoming, setUpcoming] = useState<UpcomingCompetition[]>([]);
@@ -91,10 +91,11 @@ export default function AdminFrdCompetitions() {
     <>
       <div className="admin-content-header">
         <div>
-          <h2>Competitions &amp; Archive (FRD mode)</h2>
+          <h2>Competitions &amp; Archive</h2>
           <p>
-            Powers the FRD preview's Competition Bento — upcoming events
-            (countdown) and past contest papers/solution keys.
+            Powers the Competitions section on the home page: a countdown
+            to the next upcoming contest, and past papers and solution
+            keys to download.
           </p>
         </div>
       </div>
