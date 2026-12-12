@@ -1297,7 +1297,7 @@ export async function deleteIssueReport(id: string): Promise<void> {
   if (error) throw error;
 }
 
-// ---------- FRD mode: Problem of the Day ----------
+// ---------- Problem of the Day ----------
 
 interface ProblemOfTheDayRow {
   id: string;
@@ -1370,7 +1370,7 @@ export async function deleteProblemOfTheDay(id: string): Promise<void> {
   if (error) throw error;
 }
 
-// ---------- FRD mode: upcoming competitions ----------
+// ---------- Upcoming competitions ----------
 
 interface UpcomingCompetitionRow {
   id: string;
@@ -1415,7 +1415,7 @@ export async function deleteUpcomingCompetition(id: string): Promise<void> {
   if (error) throw error;
 }
 
-// ---------- FRD mode: competition archive ----------
+// ---------- Competition archive ----------
 
 interface CompetitionArchiveRow {
   id: string;

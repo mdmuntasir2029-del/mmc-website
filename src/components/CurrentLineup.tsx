@@ -51,6 +51,16 @@ export default function CurrentLineup() {
               <figcaption>
                 <div className="lineup-person-name">{entry.name}</div>
                 <div className="lineup-person-role">{entry.roleTitle}</div>
+                {entry.favoriteConstant && (
+                  <div className="lineup-person-meta">
+                    <span>Favourite constant</span> {entry.favoriteConstant}
+                  </div>
+                )}
+                {entry.researchArea && (
+                  <div className="lineup-person-meta">
+                    <span>Interested in</span> {entry.researchArea}
+                  </div>
+                )}
               </figcaption>
             </figure>
           ))}

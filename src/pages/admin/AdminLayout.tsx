@@ -1,6 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useFrdMode } from "../../context/FrdModeContext";
 import type { AdminSection } from "../../lib/types";
 import {
   IconDashboard,
@@ -39,6 +38,8 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/admin/session-photos", label: "Session Photos (Hero)", Icon: IconImage, section: "session_photos" },
       { to: "/admin/announcements", label: "Announcements", Icon: IconImage, section: "announcements" },
+      { to: "/admin/problem-of-the-day", label: "Problem of the Day", Icon: IconBook, section: "frd_problem_of_the_day" },
+      { to: "/admin/competitions", label: "Competitions & Archive", Icon: IconTrophy, section: "frd_competitions" },
     ],
   },
   {
@@ -85,13 +86,6 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: "FRD Mode",
-    items: [
-      { to: "/admin/problem-of-the-day", label: "Problem of the Day", Icon: IconBook, section: "frd_problem_of_the_day" },
-      { to: "/admin/frd-competitions", label: "Competitions & Archive", Icon: IconTrophy, section: "frd_competitions" },
-    ],
-  },
-  {
     label: "Super Admin",
     items: [
       { to: "/admin/roles", label: "Admin Roles", Icon: IconUsers, superAdminOnly: true },
@@ -102,7 +96,6 @@ const NAV_GROUPS: NavGroup[] = [
 
 export default function AdminLayout() {
   const { email, isSuperAdmin, canAccess, signOut } = useAuth();
-  const { frdMode, setFrdMode } = useFrdMode();
   const navigate = useNavigate();
 
   async function handleSignOut() {
@@ -143,31 +136,6 @@ export default function AdminLayout() {
             </div>
           );
         })}
-
-        <div className="admin-design-toggle">
-          <span className="admin-design-toggle-label">FRD Mode Preview</span>
-          <p className="admin-design-toggle-hint">
-            Personal, this browser only — doesn't change what visitors see.
-          </p>
-          <div className="admin-design-toggle-switch" role="group" aria-label="FRD mode preview">
-            <button
-              type="button"
-              className={!frdMode ? "is-active" : ""}
-              aria-pressed={!frdMode}
-              onClick={() => setFrdMode(false)}
-            >
-              Default
-            </button>
-            <button
-              type="button"
-              className={frdMode ? "is-active" : ""}
-              aria-pressed={frdMode}
-              onClick={() => setFrdMode(true)}
-            >
-              FRD Mode
-            </button>
-          </div>
-        </div>
 
         <div className="admin-sidebar-footer">
           <button className="btn btn-secondary btn-sm" onClick={handleSignOut} style={{ width: "100%" }}>

@@ -45,10 +45,11 @@
     <!-- Applies the rebrand scope before first paint (App.tsx keeps it in
          sync on navigation) so public pages never flash the old theme. -->
     <script>
-      try {
-        if (!location.pathname.startsWith("/admin") && localStorage.getItem("mmc_frd_mode") !== "1")
-          document.documentElement.setAttribute("data-brand", "mmc");
-      } catch (e) {}
+      if (!location.pathname.startsWith("/admin"))
+        document.documentElement.setAttribute("data-brand", "mmc");
+      // FRD mode has been folded into the main design; forget the old
+      // per-browser preview switch.
+      try { localStorage.removeItem("mmc_frd_mode"); } catch (e) {}
     </script>
     <link
       rel="preload"

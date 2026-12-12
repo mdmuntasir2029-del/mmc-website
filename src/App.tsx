@@ -1,11 +1,8 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { useFrdMode } from "./context/FrdModeContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import DigitalRain from "./components/DigitalRain";
-import FrdPreloader from "./components/FrdPreloader";
-import FrdRouteBuffer from "./components/FrdRouteBuffer";
 import ReportIssueButton from "./components/ReportIssueButton";
 import ProtectedAdminRoute from "./components/ProtectedAdminRoute";
 import RequireAdminSection from "./components/RequireAdminSection";
@@ -45,23 +42,21 @@ import AdminTestimonials from "./pages/admin/Testimonials";
 import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminIssueReports from "./pages/admin/IssueReports";
 import AdminProblemOfTheDay from "./pages/admin/ProblemOfTheDay";
-import AdminFrdCompetitions from "./pages/admin/FrdCompetitions";
+import AdminCompetitions from "./pages/admin/Competitions";
 import FestHubDashboard from "./pages/admin/FestHubDashboard";
 import EventParticipants from "./pages/admin/EventParticipants";
 
 /**
  * The 2026 rebrand (src/styles/rebrand.css) is scoped to
- * html[data-brand], set only on public routes outside FRD mode, so the
- * admin panel's light theme and the FRD preview skin are untouched.
+ * html[data-brand], set on every public route, so the admin panel keeps
+ * its own light theme.
  */
 function useBrandScope() {
-  const { frdMode } = useFrdMode();
   const { pathname } = useLocation();
   useEffect(() => {
-    const on = !frdMode && !pathname.startsWith("/admin");
-    if (on) document.documentElement.setAttribute("data-brand", "mmc");
-    else document.documentElement.removeAttribute("data-brand");
-  }, [frdMode, pathname]);
+    if (pathname.startsWith("/admin")) document.documentElement.removeAttribute("data-brand");
+    else document.documentElement.setAttribute("data-brand", "mmc");
+  }, [pathname]);
 }
 
 function App() {
@@ -69,8 +64,6 @@ function App() {
   return (
     <>
       <DigitalRain />
-      <FrdPreloader />
-      <FrdRouteBuffer />
       <Navbar />
       <main className="page-main">
         <Routes>
@@ -219,13 +212,15 @@ function App() {
               }
             />
             <Route
-              path="frd-competitions"
+              path="competitions"
               element={
                 <RequireAdminSection section="frd_competitions">
-                  <AdminFrdCompetitions />
+                  <AdminCompetitions />
                 </RequireAdminSection>
               }
             />
+            {/* Old address from when this lived under "FRD Mode". */}
+            <Route path="frd-competitions" element={<Navigate to="/admin/competitions" replace />} />
             <Route
               path="events"
               element={

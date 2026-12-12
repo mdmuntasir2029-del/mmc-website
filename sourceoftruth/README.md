@@ -33,7 +33,7 @@ worse than none, so treat drift here as a bug.
   existing conventions.
 - **[frontend.md](frontend.md)** — the `src/` directory map, the full
   route table, every context/hook and what it provides, the component
-  inventory, the CSS/theming system (including FRD mode), and the
+  inventory, the CSS/theming system, and the
   conventions new code is expected to follow.
 - **[admin-panel.md](admin-panel.md)** — the admin permissions model
   (super admin vs. per-section admins vs. reusable roles), the sidebar

@@ -45,7 +45,7 @@ src/
                      for the whole admin dashboard.
   components/       Shared UI used by more than one page.
   context/          React context providers (auth, site-section
-                     visibility, FRD mode).
+                     visibility).
   hooks/            Small reusable hooks.
   lib/              Framework-agnostic logic — db.ts and auth.ts are the
                      ONLY files that call Supabase directly.
@@ -70,12 +70,11 @@ sourceoftruth/      This folder — the detailed reference.
    `/hall-of-fame` or `/admin/awards` work on a hard refresh.
 3. `index.html` loads the bundled JS, which boots React at `src/main.tsx`.
 4. `main.tsx` wraps the app in, from outside in: `BrowserRouter` →
-   `AuthProvider` → `SiteSectionsProvider` → `FrdModeProvider` → `App`.
+   `AuthProvider` → `SiteSectionsProvider` → `App`.
 5. `App.tsx` (see [frontend.md](frontend.md) for the full route table)
    matches the path to a page component and renders it inside `Navbar`/
    `Footer`, plus a few always-mounted globals: `DigitalRain` (background
-   canvas), `FrdPreloader`/`FrdRouteBuffer` (FRD mode only), and
-   `ReportIssueButton`.
+   canvas) and `ReportIssueButton`.
 6. The page component fetches whatever data it needs through
    `src/lib/db.ts`, which calls Supabase's REST/RPC endpoints with the
    anon key. Postgres RLS decides what comes back.
@@ -121,11 +120,9 @@ sourceoftruth/      This folder — the detailed reference.
   what a given *admin* can reach inside `/admin`. They look similar but
   are enforced completely differently — see
   [feature-map.md](feature-map.md) and [admin-panel.md](admin-panel.md).
-- **FRD mode is a personal, non-destructive overlay, not a fork**: a
-  second visual design system lives behind a `localStorage`-only toggle
-  (`FrdModeContext`), scoped so it never renders under `/admin` and never
-  affects any visitor other than whoever flipped it on in their own
-  browser. See [frontend.md](frontend.md#frd-mode).
+- **One public design**: FRD mode, which was a second, per-browser
+  preview design, has been retired and its useful modules folded into
+  the main site. See [frontend.md](frontend.md#frd-mode-retired).
 - **No custom backend code, intentionally**: every "server-side" rule
   (who's an admin, what an admin can edit, incrementing a like counter)
   lives in Postgres as RLS policies or `SECURITY DEFINER` functions in

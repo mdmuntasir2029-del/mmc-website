@@ -187,7 +187,7 @@ export default function HallOfFame() {
           </div>
           <div className="form-row">
             <div className="form-field" style={{ marginBottom: 0 }}>
-              <label>Favorite Constant (FRD mode only)</label>
+              <label>Favorite Constant (optional)</label>
               <input
                 type="text"
                 value={favoriteConstant}
@@ -196,7 +196,7 @@ export default function HallOfFame() {
               />
             </div>
             <div className="form-field" style={{ marginBottom: 0 }}>
-              <label>Research Area (FRD mode only)</label>
+              <label>Research Area (optional)</label>
               <input
                 type="text"
                 value={researchArea}

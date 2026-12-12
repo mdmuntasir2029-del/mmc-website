@@ -69,10 +69,10 @@ export default function AdminProblemOfTheDay() {
     <>
       <div className="admin-content-header">
         <div>
-          <h2>Problem of the Day (FRD mode)</h2>
+          <h2>Problem of the Day</h2>
           <p>
-            The most recently dated entry is shown as "today's" problem in
-            the FRD preview's terminal. Wrap math in single dollar signs
+            The most recently dated entry is shown as "today's" problem on
+            the home page. Wrap math in single dollar signs
             (e.g. "Prove that $\sqrt{2}$ is irrational.") — everything
             outside $...$ renders as plain text, everything inside
             renders with KaTeX.
