@@ -17,7 +17,7 @@ existing conventions exactly (see [backend.md](backend.md)):
 
 | Table | Key columns | RLS |
 |---|---|---|
-| `fests` | `slug` (unique), `name`, `tagline`, `description`, `cover_path`, `starts_on`, `ends_on`, `venue`, `status` (`draft`/`published`/`archived`) | Standard pattern: public select where `status in ('published','archived')`, `is_admin()` for everything (including drafts) |
+| `fests` | `slug` (unique), `name`, `tagline`, `description`, `cover_path`, `starts_on`, `ends_on`, `venue`, `status` (`draft`/`published`/`archived`) | Standard pattern: public select where `status in ('published','archived')`, admin reads (including drafts) for either Fest Hub section; writes need `fests_events` |
 | `events` | `fest_id` → fests, `slug` (unique), `name`, `category` (`Competition`/`Workshop`/`Quiz`/`Session`/`Social`), `starts_at`, `ends_at`, `venue`, `eligibility`, `registration_opens_at`, `registration_deadline`, `capacity` (null = unlimited), `waitlist_enabled`, `cover_path`, `status` | Same pattern as `fests` |
 | `event_registrations` | `event_id` → events, `ticket_code` (unique), `full_name`, `email`, `phone`, `school`, `class_name`, `status` (`pending`/`confirmed`/`waitlisted`/`cancelled`/`rejected`/`attended`), `checked_in_at`, `admin_note`, `custom_field_values` (jsonb). Unique on `(event_id, email)` | **No public policy at all** — see below |
 
@@ -69,11 +69,13 @@ Alongside those four, a trigger function fires on every
 
 | Trigger | What it does |
 |---|---|
-| `promote_waitlist()` (via `trg_promote_waitlist`, `after update for each row`) | If a row's status just moved from `confirmed` to `cancelled`/`rejected`, finds the oldest `waitlisted` row for the same event (`order by created_at asc ... for update skip locked`) and bumps it to `confirmed`. `security definer` so it works identically whether the triggering update came from `cancel_my_registration` (runs as the function owner) or a direct admin table write — both paths end up bypassing `event_registrations_admin_all` the same way every other write here does. No notification is sent; the promoted visitor finds out by checking `/my-registrations` (no email infra — see Known gaps). |
+| `promote_waitlist()` (via `trg_promote_waitlist`, `after update for each row`) | If a row's status just moved from `confirmed` to `cancelled`/`rejected`, finds the oldest `waitlisted` row for the same event (`order by created_at asc ... for update skip locked`) and bumps it to `confirmed`. `security definer` so it works identically whether the triggering update came from `cancel_my_registration` (runs as the function owner) or a direct admin table write — both paths end up bypassing the `event_registrations_admin_*` policies the same way every other write here does. No notification is sent; the promoted visitor finds out by checking `/my-registrations` (no email infra — see Known gaps). |
 
 Admins read/write `event_registrations` directly (`db.getEventRegistrations`,
 `updateRegistrationStatus`, `bulkUpdateRegistrationStatus` in `db.ts`),
-gated by a plain `is_admin()` policy — same as `olympiad_registrations`.
+gated by `has_admin_section()`: reading needs `event_registrations` or
+`fests_events` (the Fest Hub page shows counts); changing registrations
+needs `event_registrations`.
 
 ## Event status pills — computed live, not stored
 
