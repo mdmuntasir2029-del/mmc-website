@@ -4,6 +4,7 @@ import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import DigitalRain from "./components/DigitalRain";
 import SiteBanner from "./components/SiteBanner";
+import SiteTour from "./components/SiteTour";
 import ReportIssueButton from "./components/ReportIssueButton";
 import ProtectedAdminRoute from "./components/ProtectedAdminRoute";
 import RequireAdminSection from "./components/RequireAdminSection";
@@ -72,6 +73,7 @@ function App() {
       <DigitalRain />
       <SiteBanner />
       <Navbar />
+      <SiteTour />
       <main className="page-main">
         <Routes>
           <Route path="/" element={<Home />} />
