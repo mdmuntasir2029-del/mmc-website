@@ -7,6 +7,7 @@ import SplitHeading from "../components/motion/SplitHeading";
 import Reveal from "../components/motion/Reveal";
 import WordScrub from "../components/motion/WordScrub";
 import ScrollUnveil from "../components/motion/ScrollUnveil";
+import ClubSessionVideo from "../components/ClubSessionVideo";
 import ProblemOfTheDay from "../components/ProblemOfTheDay";
 import Competitions from "../components/Competitions";
 import { useScrollScrub, usePinnedScrollEnabled } from "../hooks/useScrollScrub";
@@ -200,18 +201,11 @@ export default function Home() {
         <div className="container">
           <span className="eyebrow">
             <span className="brand-rule" aria-hidden="true" />
-            Inside a session
+            Intra-School Math Solve Off
           </span>
           <ScrollUnveil>
             <div className="club-video-frame">
-              <video
-                src="/videos/club-session.mp4"
-                poster="/videos/club-session-poster.jpg"
-                controls
-                playsInline
-                preload="metadata"
-                aria-label="A Manarat Mathletes Club session in progress"
-              />
+              <ClubSessionVideo />
             </div>
           </ScrollUnveil>
         </div>
