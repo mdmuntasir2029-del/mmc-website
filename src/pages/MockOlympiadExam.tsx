@@ -349,13 +349,13 @@ export default function MockOlympiadExam() {
                   ) : pdfUrl ? (
                     <iframe
                       className="mock-olympiad-pdf"
-                      // #view=FitH asks the embedded PDF viewer to fit
-                      // the page to the iframe's width instead of
-                      // opening at a fixed 100% zoom — this column is
-                      // narrower than a full page, so without it the
-                      // viewer has to horizontal-scroll internally and
-                      // cuts off its own toolbar.
-                      src={`${pdfUrl}#view=FitH`}
+                      // view=FitH fits the page to the iframe's width
+                      // instead of a fixed 100% zoom. toolbar=0/navpanes=0
+                      // hide the browser's own PDF toolbar entirely —
+                      // during a timed exam that toolbar's built-in
+                      // "Summarize" button and annotation/text tools are
+                      // an integrity risk, not a feature worth keeping.
+                      src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
                       title={`${olympiad.name} question paper`}
                     />
                   ) : (
