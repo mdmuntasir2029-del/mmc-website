@@ -5067,10 +5067,14 @@ tr:hover td {
   color: var(--text-on-dark-soft);
 }
 
-.tour-title {
+/* Extra class weight so the site-wide display h2 size (rebrand.css)
+   doesn't blow the card up. */
+:root .tour-card .tour-title {
   margin: 0 0 8px;
   font-family: var(--font-heading);
   font-size: 1.35rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   line-height: 1.2;
   color: var(--text-on-dark);
 }
