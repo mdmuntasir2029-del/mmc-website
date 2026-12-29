@@ -173,11 +173,15 @@ export interface AnnouncementComment {
   createdAt: string;
 }
 
-/** A "Problem of the Day" entry for the home page — the newest row is
- *  treated as today's. */
+/** A "Problems of the Day" entry for the home page — all rows sharing
+ *  the most recent date are shown together, one per category, so every
+ *  category (Primary, Junior, ...) gets covered on the same day. */
 export interface ProblemOfTheDay {
   id: string;
   problemDate: string;
+  /** e.g. "Primary", "Junior" — free text, same convention as Mock
+   *  Olympiad category names. */
+  category: string;
   latexProblem: string;
   hints: string[];
   answerText: string;
@@ -350,7 +354,7 @@ export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
   hall_of_fame_entries: "Hall of Fame Roster",
   testimonials: "Testimonials (About)",
   announcements: "Announcements (Home)",
-  frd_problem_of_the_day: "Problem of the Day",
+  frd_problem_of_the_day: "Problems of the Day",
   frd_competitions: "Competitions & Archive",
   fests_events: "Fests & Events",
   event_registrations: "Event Participants",
@@ -400,7 +404,7 @@ export const SECTION_LABELS: Record<SectionKey, { title: string; desc: string }>
   about: { title: "About Page", desc: "The /about page and its navbar/footer link — the whole page, including the sub-sections below." },
   session_photos: { title: "Hero Photo Slideshow", desc: "Home page — the latest session's photos, running behind the hero text." },
   lineup: { title: "How We Meet & Compete", desc: "Home page — the weekly sessions / contests cards." },
-  problem_of_the_day: { title: "Problem of the Day", desc: "Home page — the latest problem, with hints and an answer check. Hidden automatically while there's no problem posted." },
+  problem_of_the_day: { title: "Problems of the Day", desc: "Home page — every problem dated the most recent day (one per category), each with hints and an answer check. Hidden automatically while none are posted." },
   competitions: { title: "Competitions", desc: "Home page — the next contest's countdown, the top of the first leaderboard and the past-paper archive. Hidden automatically while all three are empty." },
   activity_slideshow: { title: "Activity Slideshow", desc: "About page — the admin-managed photo slideshow, organized by week." },
   awards: { title: "Awards Page", desc: "The /awards page and its navbar/footer link." },

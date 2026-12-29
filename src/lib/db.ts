@@ -1311,11 +1311,12 @@ export async function deleteIssueReport(id: string): Promise<void> {
   if (error) throw error;
 }
 
-// ---------- Problem of the Day ----------
+// ---------- Problems of the Day ----------
 
 interface ProblemOfTheDayRow {
   id: string;
   problem_date: string;
+  category: string;
   latex_problem: string;
   hints: string[];
   answer_text: string;
@@ -1327,6 +1328,7 @@ function fromProblemOfTheDayRow(row: ProblemOfTheDayRow): ProblemOfTheDay {
   return {
     id: row.id,
     problemDate: row.problem_date,
+    category: row.category,
     latexProblem: row.latex_problem,
     hints: row.hints,
     answerText: row.answer_text,
@@ -1339,26 +1341,25 @@ export async function getProblemsOfTheDay(): Promise<ProblemOfTheDay[]> {
   const { data, error } = await supabase
     .from("problem_of_the_day")
     .select("*")
-    .order("problem_date", { ascending: false });
+    .order("problem_date", { ascending: false })
+    .order("category", { ascending: true });
   if (error) throw error;
   return (data as ProblemOfTheDayRow[]).map(fromProblemOfTheDayRow);
 }
 
-/** Today's problem is just the most recently dated row — same
- *  "latest wins" convention as Session Photos' "latest session." */
-export async function getLatestProblemOfTheDay(): Promise<ProblemOfTheDay | null> {
-  const { data, error } = await supabase
-    .from("problem_of_the_day")
-    .select("*")
-    .order("problem_date", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  return data ? fromProblemOfTheDayRow(data as ProblemOfTheDayRow) : null;
+/** Today's problems are every row sharing the most recent date — one
+ *  per category — same "latest wins" convention as Session Photos'
+ *  "latest session," just covering every category instead of one row. */
+export async function getLatestProblemsOfTheDay(): Promise<ProblemOfTheDay[]> {
+  const all = await getProblemsOfTheDay();
+  if (all.length === 0) return [];
+  const latestDate = all[0].problemDate;
+  return all.filter((p) => p.problemDate === latestDate);
 }
 
 export async function addProblemOfTheDay(data: {
   problemDate: string;
+  category: string;
   latexProblem: string;
   hints: string[];
   answerText: string;
@@ -1368,6 +1369,7 @@ export async function addProblemOfTheDay(data: {
     .from("problem_of_the_day")
     .insert({
       problem_date: data.problemDate,
+      category: data.category,
       latex_problem: data.latexProblem,
       hints: data.hints,
       answer_text: data.answerText,

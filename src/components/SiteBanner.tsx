@@ -37,6 +37,15 @@ export default function SiteBanner() {
     return () => clearInterval(id);
   }, []);
 
+  // Lets global.css push the navbar (and every sticky/viewport-height
+  // calc that reads --navbar-h) down by exactly the banner's height
+  // only while it's actually showing — see the "Site banner" section
+  // of global.css.
+  useEffect(() => {
+    document.documentElement.classList.toggle("has-site-banner", enabled);
+    return () => document.documentElement.classList.remove("has-site-banner");
+  }, [enabled]);
+
   if (!enabled) return null;
 
   const anyOpen = olympiads.some((o) => olympiadPhase(o) === "open");

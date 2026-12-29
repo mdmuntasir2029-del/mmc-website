@@ -12,6 +12,7 @@ export default function AdminProblemOfTheDay() {
   const [loading, setLoading] = useState(true);
 
   const [problemDate, setProblemDate] = useState(todayISO());
+  const [category, setCategory] = useState("");
   const [latexProblem, setLatexProblem] = useState("");
   const [hintsText, setHintsText] = useState("");
   const [answerText, setAnswerText] = useState("");
@@ -32,14 +33,15 @@ export default function AdminProblemOfTheDay() {
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
     setError("");
-    if (!latexProblem.trim() || !answerText.trim() || !solutionText.trim()) {
-      setError("A problem, an answer, and a solution are all required.");
+    if (!category.trim() || !latexProblem.trim() || !answerText.trim() || !solutionText.trim()) {
+      setError("A category, a problem, an answer, and a solution are all required.");
       return;
     }
     setSubmitting(true);
     try {
       await db.addProblemOfTheDay({
         problemDate,
+        category: category.trim(),
         latexProblem: latexProblem.trim(),
         hints: hintsText
           .split("\n")
@@ -48,13 +50,14 @@ export default function AdminProblemOfTheDay() {
         answerText: answerText.trim(),
         solutionText: solutionText.trim(),
       });
+      setCategory("");
       setLatexProblem("");
       setHintsText("");
       setAnswerText("");
       setSolutionText("");
       load();
     } catch {
-      setError("Could not save this problem (is the date already used?).");
+      setError("Could not save this problem (is this date+category combination already used?).");
     } finally {
       setSubmitting(false);
     }
@@ -69,10 +72,12 @@ export default function AdminProblemOfTheDay() {
     <>
       <div className="admin-content-header">
         <div>
-          <h2>Problem of the Day</h2>
+          <h2>Problems of the Day</h2>
           <p>
-            The most recently dated entry is shown as "today's" problem on
-            the home page. Wrap math in single dollar signs
+            Every entry dated the most recent day is shown together on the
+            home page, one per category — add one entry per category
+            (e.g. Primary, Junior) for the same date to cover all of them.
+            Wrap math in single dollar signs
             (e.g. "Prove that $\sqrt{2}$ is irrational.") — everything
             outside $...$ renders as plain text, everything inside
             renders with KaTeX.
@@ -86,15 +91,28 @@ export default function AdminProblemOfTheDay() {
         </div>
         {error && <div className="form-msg error">{error}</div>}
         <form onSubmit={handleAdd}>
-          <div className="form-field">
-            <label>
-              Date <span className="required">*</span>
-            </label>
-            <input
-              type="date"
-              value={problemDate}
-              onChange={(e) => setProblemDate(e.target.value)}
-            />
+          <div className="form-row">
+            <div className="form-field" style={{ marginBottom: 0 }}>
+              <label>
+                Date <span className="required">*</span>
+              </label>
+              <input
+                type="date"
+                value={problemDate}
+                onChange={(e) => setProblemDate(e.target.value)}
+              />
+            </div>
+            <div className="form-field" style={{ marginBottom: 0 }}>
+              <label>
+                Category <span className="required">*</span>
+              </label>
+              <input
+                type="text"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="e.g. Primary, Junior"
+              />
+            </div>
           </div>
           <div className="form-field">
             <label>
@@ -160,6 +178,7 @@ export default function AdminProblemOfTheDay() {
             <thead>
               <tr>
                 <th style={{ width: 110 }}>Date</th>
+                <th style={{ width: 120 }}>Category</th>
                 <th>Problem</th>
                 <th style={{ width: 90 }} />
               </tr>
@@ -168,6 +187,7 @@ export default function AdminProblemOfTheDay() {
               {problems.map((p) => (
                 <tr key={p.id}>
                   <td>{p.problemDate}</td>
+                  <td>{p.category || "—"}</td>
                   <td>{p.latexProblem}</td>
                   <td>
                     <button

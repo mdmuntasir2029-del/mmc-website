@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import * as db from "../lib/db";
@@ -46,53 +47,102 @@ function formatDate(isoDate: string): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
-/**
- * Home page: the newest Problem of the Day, KaTeX-rendered, with hints
- * revealed one at a time and an answer check that shows the stored
- * solution once solved (or once every hint is spent). Renders nothing
- * until a problem exists, so the section simply isn't there while the
- * admin hasn't posted one.
- */
-export default function ProblemOfTheDay() {
-  const [problem, setProblem] = useState<Problem | null>(null);
-
+/** One category's problem card — owns its own hint/guess/solution state
+ *  so each category in the same day's set works independently. */
+function ProblemCard({ problem }: { problem: Problem }) {
   const [hintsShown, setHintsShown] = useState(0);
   const [guess, setGuess] = useState("");
   const [status, setStatus] = useState<"idle" | "correct" | "incorrect">("idle");
   const [solutionShown, setSolutionShown] = useState(false);
 
-  useEffect(() => {
-    db.getLatestProblemOfTheDay()
-      .then(setProblem)
-      .catch(() => {});
-  }, []);
+  const problemHtml = useMemo(() => renderLatex(problem.latexProblem), [problem]);
+  const solutionHtml = useMemo(() => renderLatex(problem.solutionText), [problem]);
 
-  const problemHtml = useMemo(
-    () => (problem ? renderLatex(problem.latexProblem) : null),
-    [problem]
-  );
-  const solutionHtml = useMemo(
-    () => (problem ? renderLatex(problem.solutionText) : null),
-    [problem]
-  );
-
-  if (!problem) return null;
-
-  function handleCheck(e: React.FormEvent) {
+  function handleCheck(e: FormEvent) {
     e.preventDefault();
-    if (!problem || !guess.trim()) return;
-    const correct =
-      guess.trim().toLowerCase() === problem.answerText.trim().toLowerCase();
+    if (!guess.trim()) return;
+    const correct = guess.trim().toLowerCase() === problem.answerText.trim().toLowerCase();
     setStatus(correct ? "correct" : "incorrect");
     if (correct) setSolutionShown(true);
   }
 
   function revealNextHint() {
-    if (!problem) return;
     const next = Math.min(hintsShown + 1, problem.hints.length);
     setHintsShown(next);
     if (next >= problem.hints.length) setSolutionShown(true);
   }
+
+  return (
+    <Reveal className="potd-panel">
+      {problem.category && <span className="potd-category-label">{problem.category}</span>}
+      <div className="potd-statement" dangerouslySetInnerHTML={problemHtml} />
+
+      {problem.hints.length > 0 && (
+        <div className="potd-hints">
+          {problem.hints.slice(0, hintsShown).map((hint, i) => (
+            <p className="potd-hint" key={i}>
+              <span className="potd-hint-mark">Hint {i + 1}</span>
+              <span dangerouslySetInnerHTML={renderLatex(hint)} />
+            </p>
+          ))}
+          {hintsShown < problem.hints.length && (
+            <button type="button" className="text-link potd-hint-btn" onClick={revealNextHint}>
+              {hintsShown === 0 ? "Show a hint" : "Show the next hint"} ({hintsShown}/{problem.hints.length})
+            </button>
+          )}
+        </div>
+      )}
+
+      <form className="potd-check" onSubmit={handleCheck}>
+        <input
+          aria-label="Your answer"
+          type="text"
+          value={guess}
+          onChange={(e) => {
+            setGuess(e.target.value);
+            if (status !== "idle") setStatus("idle");
+          }}
+          placeholder="Your answer"
+          autoComplete="off"
+          className="potd-input"
+        />
+        <button type="submit" className="brand-btn brand-btn--solid" disabled={!guess.trim()}>
+          Check
+        </button>
+      </form>
+
+      <p className="potd-status" role="status" data-state={status}>
+        {status === "correct" && "Correct. The full solution is below."}
+        {status === "incorrect" && "Not quite. Try a hint, or keep going."}
+      </p>
+
+      {solutionShown && (
+        <div className="potd-solution">
+          <span className="potd-solution-label">Solution</span>
+          <div dangerouslySetInnerHTML={solutionHtml} />
+        </div>
+      )}
+    </Reveal>
+  );
+}
+
+/**
+ * Home page: every Problem of the Day dated the most recent day, one
+ * per category, each KaTeX-rendered with its own hints revealed one at
+ * a time and its own answer check. Renders nothing until at least one
+ * problem exists, so the section simply isn't there while the admin
+ * hasn't posted one.
+ */
+export default function ProblemOfTheDay() {
+  const [problems, setProblems] = useState<Problem[]>([]);
+
+  useEffect(() => {
+    db.getLatestProblemsOfTheDay()
+      .then(setProblems)
+      .catch(() => {});
+  }, []);
+
+  if (problems.length === 0) return null;
 
   return (
     <section className="section potd" id="problem-of-the-day">
@@ -101,61 +151,15 @@ export default function ProblemOfTheDay() {
           <div>
             <span className="eyebrow">
               <span className="brand-rule" aria-hidden="true" />
-              {formatDate(problem.problemDate)}
+              {formatDate(problems[0].problemDate)}
             </span>
-            <SplitHeading parts={[{ text: "Problem of the" }, { text: "day", accent: true }]} />
+            <SplitHeading parts={[{ text: "Problems of the" }, { text: "day", accent: true }]} />
           </div>
         </div>
 
-        <Reveal className="potd-panel">
-          <div className="potd-statement" dangerouslySetInnerHTML={problemHtml ?? undefined} />
-
-          {problem.hints.length > 0 && (
-            <div className="potd-hints">
-              {problem.hints.slice(0, hintsShown).map((hint, i) => (
-                <p className="potd-hint" key={i}>
-                  <span className="potd-hint-mark">Hint {i + 1}</span>
-                  <span dangerouslySetInnerHTML={renderLatex(hint)} />
-                </p>
-              ))}
-              {hintsShown < problem.hints.length && (
-                <button type="button" className="text-link potd-hint-btn" onClick={revealNextHint}>
-                  {hintsShown === 0 ? "Show a hint" : "Show the next hint"} ({hintsShown}/{problem.hints.length})
-                </button>
-              )}
-            </div>
-          )}
-
-          <form className="potd-check" onSubmit={handleCheck}>
-            <input
-              aria-label="Your answer"
-              type="text"
-              value={guess}
-              onChange={(e) => {
-                setGuess(e.target.value);
-                if (status !== "idle") setStatus("idle");
-              }}
-              placeholder="Your answer"
-              autoComplete="off"
-              className="potd-input"
-            />
-            <button type="submit" className="brand-btn brand-btn--solid" disabled={!guess.trim()}>
-              Check
-            </button>
-          </form>
-
-          <p className="potd-status" role="status" data-state={status}>
-            {status === "correct" && "Correct. The full solution is below."}
-            {status === "incorrect" && "Not quite. Try a hint, or keep going."}
-          </p>
-
-          {solutionShown && (
-            <div className="potd-solution">
-              <span className="potd-solution-label">Solution</span>
-              <div dangerouslySetInnerHTML={solutionHtml ?? undefined} />
-            </div>
-          )}
-        </Reveal>
+        {problems.map((problem) => (
+          <ProblemCard key={problem.id} problem={problem} />
+        ))}
       </div>
     </section>
   );

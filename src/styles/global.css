@@ -187,6 +187,9 @@
      end up vertically centered/pinned underneath the (also sticky,
      higher z-index) navbar. */
   --navbar-h: 74px;
+  /* Height of the fixed, always-visible site banner — see
+     html.has-site-banner below for how this and --navbar-h combine. */
+  --banner-h: 36px;
 
   --font-heading: "STIX Two Text", "STIX Two Text Fallback", Cambria, Georgia, serif;
   --font-body: "STIX Two Text", "STIX Two Text Fallback", Cambria, Georgia, serif;
@@ -337,18 +340,37 @@ button {
 }
 
 /* ===================== Site banner ===================== */
-/* Sits above the (sticky) navbar in normal flow, so it scrolls away on
-   its own instead of permanently eating viewport height — the navbar's
-   own `position: sticky; top: 0` still works unmodified once the user
-   scrolls past it. */
+/* Fixed to the very top of the viewport at all times — it never
+   scrolls away, even past the (also-fixed-feeling, sticky) navbar.
+   html.has-site-banner (toggled by the component itself, only while
+   it's actually rendering content) pushes the navbar down by exactly
+   --banner-h and bumps --navbar-h by the same amount, so every sticky
+   panel/viewport-height calc elsewhere in this file that already reads
+   --navbar-h keeps clearing the combined banner+navbar chrome without
+   needing its own changes. */
 
 .site-banner {
-  position: relative;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  height: var(--banner-h);
+  display: flex;
+  align-items: center;
   overflow: hidden;
   background: var(--green-mid, #1f5c38);
   color: var(--text-on-dark, #f3f7ef);
   font-size: 0.88rem;
-  padding: 8px 0;
+}
+
+html.has-site-banner .navbar {
+  margin-top: var(--banner-h);
+  top: var(--banner-h);
+}
+
+html.has-site-banner {
+  --navbar-h: 110px;
 }
 
 .site-banner-link {

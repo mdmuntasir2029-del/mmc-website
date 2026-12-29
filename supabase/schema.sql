@@ -626,13 +626,21 @@ create table if not exists issue_reports (
 
 create table if not exists problem_of_the_day (
   id uuid primary key default gen_random_uuid(),
-  problem_date date not null unique,
+  problem_date date not null,
   latex_problem text not null,
   hints text[] not null default '{}',
   answer_text text not null,
   solution_text text not null,
   created_at timestamptz not null default now()
 );
+
+-- One problem per category per date (e.g. Primary, Junior), instead of
+-- a single sitewide problem — so a day's post can cover every category
+-- at once. Replaces the old problem_date-alone uniqueness.
+alter table problem_of_the_day add column if not exists category text not null default '';
+alter table problem_of_the_day drop constraint if exists problem_of_the_day_problem_date_key;
+alter table problem_of_the_day drop constraint if exists problem_of_the_day_problem_date_category_key;
+alter table problem_of_the_day add constraint problem_of_the_day_problem_date_category_key unique (problem_date, category);
 
 create table if not exists upcoming_competitions (
   id uuid primary key default gen_random_uuid(),
@@ -1541,7 +1549,7 @@ create table if not exists site_banner (
 -- re-running this file.
 insert into site_banner (id, message, link_url, enabled) values (
   1,
-  'Assalamualaikum — the BDMO 2027 Dhaka Regional Round is near (Jan 2, 2027). Try our Mock Olympiad: questions go live on this site Jan 1, 2027, 3-4 PM, for both Primary and Junior categories.',
+  'Assalamualaikum — the BDMO 2027 Dhaka Regional Round is near (Jan 2, 2027). Try our Mock Olympiad: questions go live on this site Jan 1, 2027, 8-9 PM, for both Primary and Junior categories.',
   '/mock-olympiad',
   true
 ) on conflict (id) do nothing;

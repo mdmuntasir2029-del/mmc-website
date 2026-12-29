@@ -1064,7 +1064,22 @@
 :root[data-brand] .potd-panel {
   max-width: 56rem;
   padding-top: clamp(28px, 3vw, 40px);
+  margin-bottom: clamp(28px, 3vw, 40px);
   border-top: 1px solid var(--hairline-strong);
+}
+
+:root[data-brand] .potd-panel:last-of-type {
+  margin-bottom: 0;
+}
+
+:root[data-brand] .potd-category-label {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-accent);
 }
 
 :root[data-brand] .potd-statement {

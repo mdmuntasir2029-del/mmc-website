@@ -38,7 +38,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/admin/session-photos", label: "Session Photos (Hero)", Icon: IconImage, section: "session_photos" },
       { to: "/admin/announcements", label: "Announcements", Icon: IconImage, section: "announcements" },
-      { to: "/admin/problem-of-the-day", label: "Problem of the Day", Icon: IconBook, section: "frd_problem_of_the_day" },
+      { to: "/admin/problem-of-the-day", label: "Problems of the Day", Icon: IconBook, section: "frd_problem_of_the_day" },
       { to: "/admin/competitions", label: "Competitions & Archive", Icon: IconTrophy, section: "frd_competitions" },
     ],
   },
