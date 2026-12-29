@@ -347,7 +347,17 @@ export default function MockOlympiadExam() {
                   ) : pdfError ? (
                     <div className="form-msg error">{pdfError}</div>
                   ) : pdfUrl ? (
-                    <iframe className="mock-olympiad-pdf" src={pdfUrl} title={`${olympiad.name} question paper`} />
+                    <iframe
+                      className="mock-olympiad-pdf"
+                      // #view=FitH asks the embedded PDF viewer to fit
+                      // the page to the iframe's width instead of
+                      // opening at a fixed 100% zoom — this column is
+                      // narrower than a full page, so without it the
+                      // viewer has to horizontal-scroll internally and
+                      // cuts off its own toolbar.
+                      src={`${pdfUrl}#view=FitH`}
+                      title={`${olympiad.name} question paper`}
+                    />
                   ) : (
                     <p className="empty-state">Loading the question paper...</p>
                   )}
