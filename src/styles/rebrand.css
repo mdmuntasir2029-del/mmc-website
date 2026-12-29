@@ -861,14 +861,16 @@
 }
 
 :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-    .report-issue-modal, .panel) :is(.btn-ghost, .btn-ghost-light, .btn-secondary) {
+    .report-issue-modal, .article-card, .pub-resource-item, .award-stop,
+    .scrapbook-card, .panel, .stat-card) :is(.btn-ghost, .btn-ghost-light, .btn-secondary) {
   color: var(--ink);
   border-color: rgba(18, 51, 25, 0.24);
 }
 
 @media (hover: hover) and (pointer: fine) {
   :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-      .report-issue-modal, .panel) :is(.btn-ghost, .btn-ghost-light, .btn-secondary):hover {
+      .report-issue-modal, .article-card, .pub-resource-item, .award-stop,
+      .scrapbook-card, .panel, .stat-card) :is(.btn-ghost, .btn-ghost-light, .btn-secondary):hover {
     color: var(--green-dark);
     border-color: var(--green-dark);
     background: rgba(21, 122, 61, 0.06);
