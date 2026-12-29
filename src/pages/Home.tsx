@@ -6,6 +6,7 @@ import SineWave from "../components/SineWave";
 import SplitHeading from "../components/motion/SplitHeading";
 import Reveal from "../components/motion/Reveal";
 import WordScrub from "../components/motion/WordScrub";
+import ScrollUnveil from "../components/motion/ScrollUnveil";
 import ProblemOfTheDay from "../components/ProblemOfTheDay";
 import Competitions from "../components/Competitions";
 import { useScrollScrub, usePinnedScrollEnabled } from "../hooks/useScrollScrub";
@@ -191,6 +192,30 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* Scroll moment 3: a session video unveils the same way the photos
+          did, further down the page so the two moments don't repeat
+          back-to-back. */}
+      <section className="section brand-video">
+        <div className="container">
+          <span className="eyebrow">
+            <span className="brand-rule" aria-hidden="true" />
+            Inside a session
+          </span>
+          <ScrollUnveil>
+            <div className="club-video-frame">
+              <video
+                src="/videos/club-session.mp4"
+                poster="/videos/club-session-poster.jpg"
+                controls
+                playsInline
+                preload="metadata"
+                aria-label="A Manarat Mathletes Club session in progress"
+              />
+            </div>
+          </ScrollUnveil>
+        </div>
+      </section>
 
       {sections.problem_of_the_day && <ProblemOfTheDay />}
 

@@ -514,6 +514,25 @@
   }
 }
 
+/* ---------- Scroll moment: club session video ---------- */
+
+:root[data-brand] .brand-video {
+  padding: clamp(24px, 4vw, 56px) 0;
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-brand] .brand-video .eyebrow {
+  margin-bottom: 20px;
+}
+
+:root[data-brand] .unveil .club-video-frame {
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 /* ---------- Scroll moment: the statement ---------- */
 
 :root[data-brand] .brand-statement .eyebrow {
