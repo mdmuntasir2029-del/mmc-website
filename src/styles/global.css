@@ -1824,9 +1824,16 @@ html.has-site-banner {
   border-top: 1px solid rgba(18, 51, 25, 0.1);
 }
 
-.pub-resource-card:hover .pub-resource-preview,
 .pub-resource-card:focus-within .pub-resource-preview {
   max-height: 200px;
+}
+
+/* Hover-to-expand only for a real pointer — on a touchscreen there's no
+   hover to trigger this, and a tap shouldn't leave it stuck open. */
+@media (hover: hover) and (pointer: fine) {
+  .pub-resource-card:hover .pub-resource-preview {
+    max-height: 200px;
+  }
 }
 
 .pub-resource-preview iframe {
