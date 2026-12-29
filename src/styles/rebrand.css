@@ -855,13 +855,13 @@
    Cards, forms and modals that sit on --white/--cream keep dark ink:
    the light heading colour above is for the dark ground only. */
 :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-    .report-issue-modal, .article-card, .pub-resource-card, .award-stop,
+    .report-issue-modal, .article-card, .award-stop,
     .scrapbook-card, .panel, .stat-card) :is(h1, h2, h3, h4) {
   color: var(--green-dark-2);
 }
 
 :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-    .report-issue-modal, .article-card, .pub-resource-card, .award-stop,
+    .report-issue-modal, .article-card, .award-stop,
     .scrapbook-card, .panel, .stat-card) :is(.btn-ghost, .btn-ghost-light, .btn-secondary) {
   color: var(--ink);
   border-color: rgba(18, 51, 25, 0.24);
@@ -869,12 +869,36 @@
 
 @media (hover: hover) and (pointer: fine) {
   :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-      .report-issue-modal, .article-card, .pub-resource-card, .award-stop,
+      .report-issue-modal, .article-card, .award-stop,
       .scrapbook-card, .panel, .stat-card) :is(.btn-ghost, .btn-ghost-light, .btn-secondary):hover {
     color: var(--green-dark);
     border-color: var(--green-dark);
     background: rgba(21, 122, 61, 0.06);
   }
+}
+
+/* The resources list sits directly on the dark ground, so give it the
+   same glass-card treatment as .card instead of an opaque white tile. */
+:root[data-brand] .pub-resource-card {
+  background: var(--card-ground);
+  border: 1px solid var(--card-line);
+  box-shadow: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+:root[data-brand] .pub-resource-item .name {
+  color: var(--text-on-dark);
+}
+
+:root[data-brand] .pub-resource-item .meta,
+:root[data-brand] .pub-resource-item .desc,
+:root[data-brand] .pub-resource-preview-placeholder {
+  color: var(--text-on-dark-soft);
+}
+
+:root[data-brand] .pub-resource-preview {
+  border-top-color: var(--card-line);
 }
 
 :root[data-brand] .access-card h1 {

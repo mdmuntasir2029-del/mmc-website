@@ -1569,7 +1569,7 @@ create table if not exists site_banner (
 -- re-running this file.
 insert into site_banner (id, message, link_url, enabled) values (
   1,
-  'Assalamualaikum — the BDMO 2027 Dhaka Regional Round is near (Jan 2, 2027). Try our Mock Olympiad: questions go live on this site Jan 1, 2027, 8-9 PM, for both Primary and Junior categories.',
+  'Assalamualaikum — the BDMO 2027 Dhaka Regional Round is near (Jan 2, 2027). Try our Mock Olympiad: questions go live on this site Jan 1, 2027, 8:30-9:30 PM, for both Primary and Junior categories.',
   '/mock-olympiad',
   true
 ) on conflict (id) do nothing;
