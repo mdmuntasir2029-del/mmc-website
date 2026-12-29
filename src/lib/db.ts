@@ -67,12 +67,20 @@ export async function getFileUrl(path: string): Promise<string> {
 const GALLERY_WIDTHS = [320, 480, 640, 960, 1280];
 const GALLERY_TRANSFORM_QUALITY = 75;
 
+// Supabase image transformations (the /render/image endpoint) are a paid
+// add-on; on a project without it, every transformed URL returns
+// 403 FeatureNotEnabled and the images never show. Keep them off unless
+// VITE_SUPABASE_IMAGE_TRANSFORMS=true is set for a project that has them.
+const IMAGE_TRANSFORMS_ENABLED = import.meta.env.VITE_SUPABASE_IMAGE_TRANSFORMS === "true";
+
 function publicImageUrl(path: string, width?: number): string {
   return supabase.storage
     .from(PUBLIC_BUCKET)
     .getPublicUrl(
       path,
-      width ? { transform: { width, quality: GALLERY_TRANSFORM_QUALITY } } : undefined
+      width && IMAGE_TRANSFORMS_ENABLED
+        ? { transform: { width, quality: GALLERY_TRANSFORM_QUALITY } }
+        : undefined
     ).data.publicUrl;
 }
 
@@ -81,6 +89,9 @@ function publicImageUrl(path: string, width?: number): string {
  *  browser that asks for it (Accept: image/webp), so this alone covers
  *  "responsive sizes" and "modern format" without a <picture> element. */
 function gallerySrcSet(path: string): string {
+  // Without transforms every width is the same file, so an empty srcset
+  // lets the browser fall back to src.
+  if (!IMAGE_TRANSFORMS_ENABLED) return "";
   return GALLERY_WIDTHS.map((w) => `${publicImageUrl(path, w)} ${w}w`).join(", ");
 }
 
