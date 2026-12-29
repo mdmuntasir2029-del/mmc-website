@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useSiteSections } from "../hooks/useSiteSections";
+import { START_TOUR_EVENT } from "./SiteTour";
 
 export default function Footer() {
   const { sections } = useSiteSections();
@@ -101,6 +102,13 @@ export default function Footer() {
 
         <div className="footer-bottom">
           <span>&copy; {new Date().getFullYear()} Manarat Mathletes Club</span>
+          <button
+            type="button"
+            className="footer-tour-link"
+            onClick={() => window.dispatchEvent(new Event(START_TOUR_EVENT))}
+          >
+            Take the tour
+          </button>
           <span>Developed by Muntasir B28</span>
         </div>
       </div>

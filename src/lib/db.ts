@@ -656,18 +656,22 @@ interface SessionPhotoRow {
   session_label: string;
   session_date: string;
   image_path: string;
+  /** Missing on databases that predate the column; treated as "image". */
+  media_type?: "image" | "video" | null;
   caption: string | null;
   created_at: string;
 }
 
 function fromSessionPhotoRow(row: SessionPhotoRow): SessionPhoto {
+  const isVideo = row.media_type === "video";
   return {
     id: row.id,
     sessionLabel: row.session_label,
     sessionDate: row.session_date,
+    mediaType: isVideo ? "video" : "image",
     imagePath: row.image_path,
-    imageUrl: publicImageUrl(row.image_path, 640),
-    imageSrcSet: gallerySrcSet(row.image_path),
+    imageUrl: isVideo ? publicImageUrl(row.image_path) : publicImageUrl(row.image_path, 640),
+    imageSrcSet: isVideo ? "" : gallerySrcSet(row.image_path),
     caption: row.caption,
     createdAt: row.created_at,
   };
@@ -700,10 +704,11 @@ export async function addSessionPhoto(
   data: { sessionLabel: string; sessionDate: string; caption: string | null },
   file: File
 ): Promise<SessionPhoto> {
+  const isVideo = file.type.startsWith("video/");
   const imagePath = `session-photos/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
   const { error: uploadError } = await supabase.storage
     .from(PUBLIC_BUCKET)
-    .upload(imagePath, file, { upsert: false });
+    .upload(imagePath, file, { upsert: false, contentType: file.type || undefined });
   if (uploadError) throw uploadError;
 
   const { data: row, error } = await supabase
@@ -713,6 +718,9 @@ export async function addSessionPhoto(
       session_date: data.sessionDate,
       image_path: imagePath,
       caption: data.caption,
+      // Only sent for videos, so photo uploads keep working on a
+      // database that hasn't had the media_type column added yet.
+      ...(isVideo ? { media_type: "video" } : {}),
     })
     .select("*")
     .single();

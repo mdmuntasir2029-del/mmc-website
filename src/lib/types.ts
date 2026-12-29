@@ -56,7 +56,10 @@ export interface SessionPhoto {
   id: string;
   sessionLabel: string;
   sessionDate: string;
+  /** "video" slides play in the home hero; everything else is a photo. */
+  mediaType: "image" | "video";
   imagePath: string;
+  /** For a video, the plain public URL of the video file. */
   imageUrl: string;
   /** srcset value covering several widths, for responsive <img> sizing. */
   imageSrcSet: string;

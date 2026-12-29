@@ -3,6 +3,10 @@ import type { FormEvent } from "react";
 import * as db from "../../lib/db";
 import type { SessionPhoto } from "../../lib/types";
 
+// Supabase's Free plan caps every uploaded file at 50 MB; a bigger
+// video would fail mid-upload with an unhelpful error, so stop it here.
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -45,7 +49,16 @@ export default function SessionPhotos() {
     e.preventDefault();
     setError("");
     if (!sessionLabel.trim() || !sessionDate || !files || files.length === 0) {
-      setError("A session label, a date, and at least one photo are required.");
+      setError("A session label, a date, and at least one photo or video are required.");
+      return;
+    }
+    const tooBig = Array.from(files).find(
+      (f) => f.type.startsWith("video/") && f.size > MAX_VIDEO_BYTES
+    );
+    if (tooBig) {
+      setError(
+        `"${tooBig.name}" is ${(tooBig.size / 1024 / 1024).toFixed(0)} MB. Videos must be under 50 MB: trim or compress it, then try again.`
+      );
       return;
     }
     setSubmitting(true);
@@ -65,7 +78,9 @@ export default function SessionPhotos() {
       setFileInputKey((k) => k + 1);
       load();
     } catch {
-      setError("Could not upload one of the photos. Try smaller image files.");
+      setError(
+        "Could not upload one of the files. Try smaller files. If a video fails but photos work, the database may need the latest supabase/schema.sql run on it."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -82,15 +97,16 @@ export default function SessionPhotos() {
         <div>
           <h2>Session Photos</h2>
           <p>
-            Photos from each week's session. The most recent session's photos
-            show on the home page.
+            Photos and videos from each week's session. The most recent
+            session's photos and videos show in the home page slideshow.
+            Videos play muted and move to the next slide when they end.
           </p>
         </div>
       </div>
 
       <div className="panel">
         <div className="panel-title-row">
-          <h3 style={{ margin: 0 }}>Add photos</h3>
+          <h3 style={{ margin: 0 }}>Add photos or videos</h3>
         </div>
 
         {error && <div className="form-msg error">{error}</div>}
@@ -130,13 +146,17 @@ export default function SessionPhotos() {
           </div>
           <div className="form-field" style={{ marginBottom: 0 }}>
             <label>
-              Photos <span className="required">*</span>
+              Photos or videos <span className="required">*</span>
             </label>
+            <p style={{ margin: "0 0 8px", fontSize: "0.85rem", opacity: 0.7 }}>
+              Videos: MP4 (H.264) plays everywhere, under 50 MB each. Short clips
+              of 10&ndash;30 seconds work best.
+            </p>
             <div className="form-file">
               <input
                 key={fileInputKey}
                 type="file"
-                accept="image/*"
+                accept="image/*,video/mp4,video/webm,video/quicktime"
                 multiple
                 onChange={(e) => setFiles(e.target.files)}
               />
@@ -159,7 +179,7 @@ export default function SessionPhotos() {
         </div>
       ) : grouped.length === 0 ? (
         <div className="panel">
-          <div className="empty-state">No session photos yet.</div>
+          <div className="empty-state">No session photos or videos yet.</div>
         </div>
       ) : (
         grouped.map((g) => (
@@ -175,13 +195,26 @@ export default function SessionPhotos() {
             <div className="admin-photo-grid">
               {g.items.map((p) => (
                 <figure className="admin-photo" key={p.id}>
-                  <img
-                    src={p.imageUrl}
-                    width={800}
-                    height={600}
-                    loading="lazy"
-                    alt={p.caption ?? "Session photo"}
-                  />
+                  {p.mediaType === "video" ? (
+                    <video
+                      src={p.imageUrl}
+                      width={800}
+                      height={600}
+                      controls
+                      muted
+                      playsInline
+                      preload="metadata"
+                      aria-label={p.caption ?? "Session video"}
+                    />
+                  ) : (
+                    <img
+                      src={p.imageUrl}
+                      width={800}
+                      height={600}
+                      loading="lazy"
+                      alt={p.caption ?? "Session photo"}
+                    />
+                  )}
                   <button
                     className="btn btn-danger btn-sm"
                     onClick={() => handleDelete(p.id)}
