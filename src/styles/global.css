@@ -4628,6 +4628,17 @@ tr:hover td {
   color: rgba(243, 247, 239, 0.4);
 }
 
+/* The dropdown's own popup list is the browser/OS's native widget, not
+   part of this dark panel — it renders with its own (usually white)
+   background regardless of the select's styling above, so inheriting
+   --text-on-dark's light color there is nearly unreadable. Options
+   need their own plain dark-on-light colors. */
+.event-register-panel .form-field select option,
+.my-registrations-lookup .form-field select option {
+  color: var(--ink);
+  background: var(--white);
+}
+
 .event-register-panel .form-field input:focus,
 .event-register-panel .form-field select:focus,
 .my-registrations-lookup .form-field input:focus,
