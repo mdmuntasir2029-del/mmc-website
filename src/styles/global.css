@@ -1396,11 +1396,33 @@ html.has-site-banner {
   visibility: visible;
 }
 
-.slideshow-slide img {
+.slideshow-slide img,
+.slideshow-slide video {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+/* Mute toggle, shown only while a video slide is active. */
+.slideshow-sound {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(6, 24, 14, 0.55);
+  color: var(--text-on-dark);
+  font: 600 0.85rem/1 var(--font-body-modern);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.slideshow-sound:hover {
+  background: rgba(6, 24, 14, 0.8);
 }
 
 .slideshow-slide figcaption {
@@ -1595,7 +1617,8 @@ html.has-site-banner {
   gap: 8px;
 }
 
-.admin-photo img {
+.admin-photo img,
+.admin-photo video {
   width: 100%;
   /* See the matching comment on .session-photos img — same width/height
      attribute vs. aspect-ratio conflict, same fix. */
@@ -4897,6 +4920,7 @@ tr:hover td {
     display: none !important;
   }
 }
+
 
 /* ===================== Site tour (SiteTour.tsx) ===================== */
 

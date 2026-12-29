@@ -474,6 +474,13 @@ create table if not exists session_photos (
   created_at timestamptz not null default now()
 );
 
+-- The home hero slideshow also takes videos. Same table, same bucket;
+-- media_type tells the hero whether to render <img> or <video>.
+alter table session_photos add column if not exists media_type text not null default 'image';
+alter table session_photos drop constraint if exists session_photos_media_type_check;
+alter table session_photos add constraint session_photos_media_type_check
+  check (media_type in ('image', 'video'));
+
 -- Leaderboards from games played during club activities. One row per
 -- game/session, with ranked entries in leaderboard_entries.
 create table if not exists leaderboards (
