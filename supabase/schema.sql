@@ -438,10 +438,16 @@ create table if not exists resources (
   id uuid primary key default gen_random_uuid(),
   category text not null check (category in ('presentations', 'quizzes', 'questions')),
   title text not null,
+  description text not null default '',
   file_name text not null,
   file_path text not null,
   uploaded_at timestamptz not null default now()
 );
+
+-- Optional free-text note about a resource (e.g. "2017 Regional paper,
+-- with solutions on the last page") — added after the table already
+-- existed live, hence the explicit column add below.
+alter table resources add column if not exists description text not null default '';
 
 create table if not exists forum_posts (
   id uuid primary key default gen_random_uuid(),
@@ -648,6 +654,13 @@ alter table problem_of_the_day add column if not exists category text not null d
 alter table problem_of_the_day drop constraint if exists problem_of_the_day_problem_date_key;
 alter table problem_of_the_day drop constraint if exists problem_of_the_day_problem_date_category_key;
 alter table problem_of_the_day add constraint problem_of_the_day_problem_date_category_key unique (problem_date, category);
+
+-- Provenance for a problem sourced from a real past olympiad (e.g.
+-- "Category: Higher Secondary, Round: Regional, Region: Khulna, Year:
+-- 2017") — optional, since a freshly-written problem has none of this.
+alter table problem_of_the_day add column if not exists round text not null default '';
+alter table problem_of_the_day add column if not exists region text not null default '';
+alter table problem_of_the_day add column if not exists year integer;
 
 create table if not exists upcoming_competitions (
   id uuid primary key default gen_random_uuid(),

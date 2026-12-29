@@ -13,6 +13,9 @@ export default function AdminProblemOfTheDay() {
 
   const [problemDate, setProblemDate] = useState(todayISO());
   const [category, setCategory] = useState("");
+  const [round, setRound] = useState("");
+  const [region, setRegion] = useState("");
+  const [year, setYear] = useState("");
   const [latexProblem, setLatexProblem] = useState("");
   const [hintsText, setHintsText] = useState("");
   const [answerText, setAnswerText] = useState("");
@@ -42,6 +45,9 @@ export default function AdminProblemOfTheDay() {
       await db.addProblemOfTheDay({
         problemDate,
         category: category.trim(),
+        round: round.trim(),
+        region: region.trim(),
+        year: year.trim() ? parseInt(year, 10) : null,
         latexProblem: latexProblem.trim(),
         hints: hintsText
           .split("\n")
@@ -51,6 +57,9 @@ export default function AdminProblemOfTheDay() {
         solutionText: solutionText.trim(),
       });
       setCategory("");
+      setRound("");
+      setRegion("");
+      setYear("");
       setLatexProblem("");
       setHintsText("");
       setAnswerText("");
@@ -110,7 +119,42 @@ export default function AdminProblemOfTheDay() {
                 type="text"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="e.g. Primary, Junior"
+                placeholder="e.g. Primary, Junior, Higher Secondary"
+              />
+            </div>
+          </div>
+          <div className="form-field">
+            <label>Source (optional — for a problem taken from a real past olympiad)</label>
+            <p style={{ fontSize: "0.85rem", color: "var(--ink-soft)", marginTop: -4, marginBottom: 10 }}>
+              e.g. Round "Regional", Region "Khulna", Year "2017".
+            </p>
+            <div className="form-row">
+              <div className="form-field" style={{ marginBottom: 0 }}>
+                <label>Round</label>
+                <input
+                  type="text"
+                  value={round}
+                  onChange={(e) => setRound(e.target.value)}
+                  placeholder="e.g. Regional, Divisional, National"
+                />
+              </div>
+              <div className="form-field" style={{ marginBottom: 0 }}>
+                <label>Region</label>
+                <input
+                  type="text"
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  placeholder="e.g. Khulna"
+                />
+              </div>
+            </div>
+            <div className="form-field" style={{ maxWidth: 160 }}>
+              <label>Year</label>
+              <input
+                type="number"
+                value={year}
+                onChange={(e) => setYear(e.target.value)}
+                placeholder="e.g. 2017"
               />
             </div>
           </div>
@@ -179,6 +223,7 @@ export default function AdminProblemOfTheDay() {
               <tr>
                 <th style={{ width: 110 }}>Date</th>
                 <th style={{ width: 120 }}>Category</th>
+                <th style={{ width: 180 }}>Source</th>
                 <th>Problem</th>
                 <th style={{ width: 90 }} />
               </tr>
@@ -188,6 +233,7 @@ export default function AdminProblemOfTheDay() {
                 <tr key={p.id}>
                   <td>{p.problemDate}</td>
                   <td>{p.category || "—"}</td>
+                  <td>{[p.round, p.region, p.year].filter(Boolean).join(" · ") || "—"}</td>
                   <td>{p.latexProblem}</td>
                   <td>
                     <button

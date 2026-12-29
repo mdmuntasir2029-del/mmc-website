@@ -14,6 +14,7 @@ export default function Resources() {
   const [items, setItems] = useState<ResourceItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -40,8 +41,13 @@ export default function Resources() {
     }
     setSubmitting(true);
     try {
-      await db.addResource(category, { title: title.trim() }, file);
+      await db.addResource(
+        category,
+        { title: title.trim(), description: description.trim() },
+        file
+      );
       setTitle("");
+      setDescription("");
       setFile(null);
       setFileInputKey((k) => k + 1);
       load(category);
@@ -123,6 +129,15 @@ export default function Resources() {
               </div>
             </div>
           </div>
+          <div className="form-field">
+            <label>Description (optional)</label>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. 2017 Regional paper, with solutions on the last page"
+              rows={2}
+            />
+          </div>
           <button
             className="btn btn-primary"
             type="submit"
@@ -148,6 +163,7 @@ export default function Resources() {
                   {item.fileName} &middot;{" "}
                   {new Date(item.uploadedAt).toLocaleDateString()}
                 </div>
+                {item.description && <div className="meta">{item.description}</div>}
               </div>
               <div className="row">
                 <button

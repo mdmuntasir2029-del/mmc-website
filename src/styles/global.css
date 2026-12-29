@@ -1782,15 +1782,19 @@ html.has-site-banner {
   gap: 10px;
 }
 
+.pub-resource-card {
+  border-radius: var(--radius-md);
+  background: var(--white);
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+
 .pub-resource-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
   padding: 16px 20px;
-  border-radius: var(--radius-md);
-  background: var(--white);
-  box-shadow: var(--shadow-soft);
 }
 
 .pub-resource-item .name {
@@ -1801,6 +1805,51 @@ html.has-site-banner {
 .pub-resource-item .meta {
   font-size: 0.82rem;
   color: var(--ink-soft);
+}
+
+.pub-resource-item .desc {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  margin-top: 4px;
+  max-width: 440px;
+}
+
+/* A sneak-peek of the PDF's first page, collapsed to nothing until the
+   card is hovered/focused — kept as a wide, short "filmstrip" strip
+   rather than a full page so it reads as a peek, not a viewer. */
+.pub-resource-preview {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.28s ease;
+  border-top: 1px solid rgba(18, 51, 25, 0.1);
+}
+
+.pub-resource-card:hover .pub-resource-preview,
+.pub-resource-card:focus-within .pub-resource-preview {
+  max-height: 200px;
+}
+
+.pub-resource-preview iframe {
+  display: block;
+  width: 100%;
+  height: 200px;
+  border: none;
+  pointer-events: none;
+}
+
+.pub-resource-preview-placeholder {
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+@media (hover: none) {
+  .pub-resource-preview {
+    display: none;
+  }
 }
 
 /* ===================== Leaderboard page ===================== */

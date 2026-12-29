@@ -855,13 +855,13 @@
    Cards, forms and modals that sit on --white/--cream keep dark ink:
    the light heading colour above is for the dark ground only. */
 :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-    .report-issue-modal, .article-card, .pub-resource-item, .award-stop,
+    .report-issue-modal, .article-card, .pub-resource-card, .award-stop,
     .scrapbook-card, .panel, .stat-card) :is(h1, h2, h3, h4) {
   color: var(--green-dark-2);
 }
 
 :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-    .report-issue-modal, .article-card, .pub-resource-item, .award-stop,
+    .report-issue-modal, .article-card, .pub-resource-card, .award-stop,
     .scrapbook-card, .panel, .stat-card) :is(.btn-ghost, .btn-ghost-light, .btn-secondary) {
   color: var(--ink);
   border-color: rgba(18, 51, 25, 0.24);
@@ -869,7 +869,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   :root[data-brand] :is(.access-card, .modal-box, .award-modal, .announcement-modal,
-      .report-issue-modal, .article-card, .pub-resource-item, .award-stop,
+      .report-issue-modal, .article-card, .pub-resource-card, .award-stop,
       .scrapbook-card, .panel, .stat-card) :is(.btn-ghost, .btn-ghost-light, .btn-secondary):hover {
     color: var(--green-dark);
     border-color: var(--green-dark);
@@ -1082,6 +1082,16 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-accent);
+}
+
+/* Pulls up against the category label right above it (when both are
+   present) instead of stacking two full margins. */
+:root[data-brand] .potd-source-label {
+  display: block;
+  margin-top: -10px;
+  margin-bottom: 14px;
+  font-size: 0.8rem;
+  color: var(--text-on-dark-soft);
 }
 
 :root[data-brand] .potd-statement {

@@ -451,6 +451,7 @@ interface ResourceRow {
   id: string;
   category: ResourceCategory;
   title: string;
+  description: string;
   file_name: string;
   file_path: string;
   uploaded_at: string;
@@ -460,6 +461,7 @@ function fromResourceRow(row: ResourceRow): ResourceItem {
   return {
     id: row.id,
     title: row.title,
+    description: row.description ?? "",
     fileName: row.file_name,
     filePath: row.file_path,
     uploadedAt: row.uploaded_at,
@@ -480,7 +482,7 @@ export async function getResources(
 
 export async function addResource(
   category: ResourceCategory,
-  data: { title: string },
+  data: { title: string; description?: string },
   file: File
 ): Promise<ResourceItem> {
   const filePath = `resources/${category}/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
@@ -491,6 +493,7 @@ export async function addResource(
     .insert({
       category,
       title: data.title,
+      description: data.description ?? "",
       file_name: file.name,
       file_path: filePath,
     })
@@ -1325,6 +1328,9 @@ interface ProblemOfTheDayRow {
   id: string;
   problem_date: string;
   category: string;
+  round: string;
+  region: string;
+  year: number | null;
   latex_problem: string;
   hints: string[];
   answer_text: string;
@@ -1337,6 +1343,9 @@ function fromProblemOfTheDayRow(row: ProblemOfTheDayRow): ProblemOfTheDay {
     id: row.id,
     problemDate: row.problem_date,
     category: row.category,
+    round: row.round ?? "",
+    region: row.region ?? "",
+    year: row.year,
     latexProblem: row.latex_problem,
     hints: row.hints,
     answerText: row.answer_text,
@@ -1368,6 +1377,9 @@ export async function getLatestProblemsOfTheDay(): Promise<ProblemOfTheDay[]> {
 export async function addProblemOfTheDay(data: {
   problemDate: string;
   category: string;
+  round: string;
+  region: string;
+  year: number | null;
   latexProblem: string;
   hints: string[];
   answerText: string;
@@ -1378,6 +1390,9 @@ export async function addProblemOfTheDay(data: {
     .insert({
       problem_date: data.problemDate,
       category: data.category,
+      round: data.round,
+      region: data.region,
+      year: data.year,
       latex_problem: data.latexProblem,
       hints: data.hints,
       answer_text: data.answerText,

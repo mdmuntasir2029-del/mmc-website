@@ -75,6 +75,11 @@ function ProblemCard({ problem }: { problem: Problem }) {
   return (
     <Reveal className="potd-panel">
       {problem.category && <span className="potd-category-label">{problem.category}</span>}
+      {(problem.round || problem.region || problem.year) && (
+        <span className="potd-source-label">
+          {[problem.round, problem.region, problem.year].filter(Boolean).join(" · ")}
+        </span>
+      )}
       <div className="potd-statement" dangerouslySetInnerHTML={problemHtml} />
 
       {problem.hints.length > 0 && (

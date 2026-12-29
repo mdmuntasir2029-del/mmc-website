@@ -19,6 +19,7 @@ export default function ClubResources() {
   });
   const [loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
     (async () => {
@@ -41,6 +42,13 @@ export default function ClubResources() {
     } finally {
       setDownloadingId(null);
     }
+  }
+
+  function loadPreview(item: ResourceItem) {
+    if (previewUrls[item.id] || !item.fileName.toLowerCase().endsWith(".pdf")) return;
+    db.getFileUrl(item.filePath).then((url) => {
+      setPreviewUrls((prev) => ({ ...prev, [item.id]: url }));
+    });
   }
 
   if (loaded && !sections.resources) {
@@ -68,24 +76,52 @@ export default function ClubResources() {
                 <div className="resource-category-group" key={c.key}>
                   <h2 className="resource-category-title">{c.label}</h2>
                   <div className="resource-list">
-                    {items[c.key].map((item) => (
-                      <div className="pub-resource-item" key={item.id}>
-                        <div>
-                          <div className="name">{item.title}</div>
-                          <div className="meta">
-                            {item.fileName} &middot;{" "}
-                            {new Date(item.uploadedAt).toLocaleDateString()}
-                          </div>
-                        </div>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          disabled={downloadingId === item.id}
-                          onClick={() => handleDownload(item)}
+                    {items[c.key].map((item) => {
+                      const isPdf = item.fileName.toLowerCase().endsWith(".pdf");
+                      return (
+                        <div
+                          className="pub-resource-card"
+                          key={item.id}
+                          onMouseEnter={() => loadPreview(item)}
+                          onFocus={() => loadPreview(item)}
                         >
-                          {downloadingId === item.id ? "Preparing..." : "Download"}
-                        </button>
-                      </div>
-                    ))}
+                          <div className="pub-resource-item">
+                            <div>
+                              <div className="name">{item.title}</div>
+                              <div className="meta">
+                                {item.fileName} &middot;{" "}
+                                {new Date(item.uploadedAt).toLocaleDateString()}
+                              </div>
+                              {item.description && (
+                                <div className="desc">{item.description}</div>
+                              )}
+                            </div>
+                            <button
+                              className="btn btn-primary btn-sm"
+                              disabled={downloadingId === item.id}
+                              onClick={() => handleDownload(item)}
+                            >
+                              {downloadingId === item.id ? "Preparing..." : "Download"}
+                            </button>
+                          </div>
+                          {isPdf && (
+                            <div className="pub-resource-preview" tabIndex={-1}>
+                              {previewUrls[item.id] ? (
+                                <iframe
+                                  src={`${previewUrls[item.id]}#toolbar=0&navpanes=0&view=FitH`}
+                                  title={`Preview of ${item.title}`}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="pub-resource-preview-placeholder">
+                                  Loading preview...
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )

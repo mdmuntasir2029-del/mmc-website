@@ -28,6 +28,8 @@ export type ResourceCategory = "presentations" | "quizzes" | "questions";
 export interface ResourceItem {
   id: string;
   title: string;
+  /** Optional free-text note about this resource. */
+  description: string;
   fileName: string;
   filePath: string;
   uploadedAt: string;
@@ -185,6 +187,12 @@ export interface ProblemOfTheDay {
   /** e.g. "Primary", "Junior" — free text, same convention as Mock
    *  Olympiad category names. */
   category: string;
+  /** Provenance for a problem sourced from a real past olympiad, e.g.
+   *  round "Regional", region "Khulna", year 2017 — all optional, free
+   *  text (year free-entry too, stored numeric). */
+  round: string;
+  region: string;
+  year: number | null;
   latexProblem: string;
   hints: string[];
   answerText: string;
