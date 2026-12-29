@@ -4660,7 +4660,7 @@ tr:hover td {
   background: rgba(14, 40, 25, 0.4);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-md);
-  min-height: 70vh;
+  min-height: 300px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4669,7 +4669,14 @@ tr:hover td {
 
 .mock-olympiad-pdf {
   width: 100%;
-  height: 80vh;
+  /* A4 portrait ratio — the PDF viewer's own view=FitH scales the page
+     to this width, so sizing the iframe to match keeps the page
+     filling it instead of leaving the viewer's own gray background
+     empty below a shorter-than-container page. max-height caps it on
+     short/wide viewports; the viewer scrolls internally for the rest
+     of a tall or multi-page paper instead of clipping horizontally. */
+  aspect-ratio: 210 / 297;
+  max-height: 80vh;
   border: none;
   border-radius: var(--radius-md);
   background: #fff;
@@ -4764,10 +4771,8 @@ tr:hover td {
   .mock-olympiad-grid {
     grid-template-columns: 1fr;
   }
-  .mock-olympiad-pdf-wrap,
   .mock-olympiad-pdf {
-    min-height: 60vh;
-    height: 60vh;
+    max-height: 60vh;
   }
 }
 
