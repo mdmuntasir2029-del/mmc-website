@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import DigitalRain from "./components/DigitalRain";
+import SiteBanner from "./components/SiteBanner";
 import ReportIssueButton from "./components/ReportIssueButton";
 import ProtectedAdminRoute from "./components/ProtectedAdminRoute";
 import RequireAdminSection from "./components/RequireAdminSection";
@@ -45,6 +46,11 @@ import AdminProblemOfTheDay from "./pages/admin/ProblemOfTheDay";
 import AdminCompetitions from "./pages/admin/Competitions";
 import FestHubDashboard from "./pages/admin/FestHubDashboard";
 import EventParticipants from "./pages/admin/EventParticipants";
+import MockOlympiadLanding from "./pages/MockOlympiadLanding";
+import MockOlympiadExam from "./pages/MockOlympiadExam";
+import AdminMockOlympiad from "./pages/admin/MockOlympiad";
+import AdminMockOlympiadSubmissions from "./pages/admin/MockOlympiadSubmissions";
+import AdminSiteBanner from "./pages/admin/SiteBanner";
 
 /**
  * The 2026 rebrand (src/styles/rebrand.css) is scoped to
@@ -64,6 +70,7 @@ function App() {
   return (
     <>
       <DigitalRain />
+      <SiteBanner />
       <Navbar />
       <main className="page-main">
         <Routes>
@@ -83,6 +90,9 @@ function App() {
           <Route path="/events/:eventSlug" element={<EventPage />} />
           <Route path="/registration/:ticketCode" element={<RegistrationConfirmation />} />
           <Route path="/my-registrations" element={<MyRegistrations />} />
+          <Route path="/mock-olympiad" element={<MockOlympiadLanding />} />
+          <Route path="/mock-olympiad/:slug" element={<MockOlympiadExam />} />
+          <Route path="/mock-olympiad/:slug/:accessCode" element={<MockOlympiadExam />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/hall-of-fame" element={<HallOfFame />} />
           <Route path="/signin" element={<Access />} />
@@ -234,6 +244,30 @@ function App() {
               element={
                 <RequireAdminSection section="event_registrations">
                   <EventParticipants />
+                </RequireAdminSection>
+              }
+            />
+            <Route
+              path="mock-olympiad"
+              element={
+                <RequireAdminSection section="mock_olympiad">
+                  <AdminMockOlympiad />
+                </RequireAdminSection>
+              }
+            />
+            <Route
+              path="mock-olympiad/:id/submissions"
+              element={
+                <RequireAdminSection section="mock_olympiad">
+                  <AdminMockOlympiadSubmissions />
+                </RequireAdminSection>
+              }
+            />
+            <Route
+              path="site-banner"
+              element={
+                <RequireAdminSection section="site_banner">
+                  <AdminSiteBanner />
                 </RequireAdminSection>
               }
             />

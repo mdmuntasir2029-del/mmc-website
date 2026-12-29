@@ -32,6 +32,9 @@ import type {
   EventRegistration,
   CustomFieldDef,
   CustomFieldValues,
+  MockOlympiad,
+  MockOlympiadSubmission,
+  SiteBannerSettings,
 } from "./types";
 
 const SIGNED_URL_TTL_SECONDS = 60 * 10;
@@ -2090,4 +2093,312 @@ export async function bulkUpdateRegistrationStatus(
     .update(patch)
     .in("id", ids);
   if (error) throw error;
+}
+
+// ---------- Mock Olympiad ----------
+// RLS shows admins every status (draft included) and shows everyone else
+// only published rows, so the SAME getMockOlympiads()/getMockOlympiadBySlug()
+// calls serve both the public landing page and the admin dashboard — same
+// shape as getFests()/getEvents() above. Submissions have no public
+// policy at all; every visitor read/write goes through the RPCs below.
+
+interface MockOlympiadRow {
+  id: string;
+  slug: string;
+  name: string;
+  num_questions: number;
+  pdf_path: string | null;
+  pdf_file_name: string | null;
+  instructions: string;
+  fields: CustomFieldDef[];
+  starts_at: string;
+  duration_minutes: number;
+  status: FestStatus;
+  created_at: string;
+}
+
+function fromMockOlympiadRow(row: MockOlympiadRow): MockOlympiad {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    numQuestions: row.num_questions,
+    pdfPath: row.pdf_path,
+    pdfFileName: row.pdf_file_name,
+    instructions: row.instructions ?? "",
+    fields: row.fields ?? [],
+    startsAt: row.starts_at,
+    durationMinutes: row.duration_minutes,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
+export async function getMockOlympiads(): Promise<MockOlympiad[]> {
+  const { data, error } = await supabase
+    .from("mock_olympiads")
+    .select("*")
+    .order("starts_at", { ascending: true });
+  if (error) throw error;
+  return (data as MockOlympiadRow[]).map(fromMockOlympiadRow);
+}
+
+export async function getMockOlympiadBySlug(slug: string): Promise<MockOlympiad | null> {
+  const { data, error } = await supabase
+    .from("mock_olympiads")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? fromMockOlympiadRow(data as MockOlympiadRow) : null;
+}
+
+export async function addMockOlympiad(data: {
+  slug: string;
+  name: string;
+  numQuestions: number;
+  instructions: string;
+  fields: CustomFieldDef[];
+  startsAt: string;
+  durationMinutes: number;
+  status: FestStatus;
+}): Promise<MockOlympiad> {
+  const { data: row, error } = await supabase
+    .from("mock_olympiads")
+    .insert({
+      slug: data.slug,
+      name: data.name,
+      num_questions: data.numQuestions,
+      instructions: data.instructions,
+      fields: data.fields,
+      starts_at: data.startsAt,
+      duration_minutes: data.durationMinutes,
+      status: data.status,
+    })
+    .select("*")
+    .single();
+  if (error) throw error;
+  return fromMockOlympiadRow(row as MockOlympiadRow);
+}
+
+export async function updateMockOlympiad(
+  id: string,
+  data: Partial<{
+    name: string;
+    numQuestions: number;
+    instructions: string;
+    fields: CustomFieldDef[];
+    startsAt: string;
+    durationMinutes: number;
+    status: FestStatus;
+  }>
+): Promise<MockOlympiad> {
+  const patch: Record<string, unknown> = {};
+  if (data.name !== undefined) patch.name = data.name;
+  if (data.numQuestions !== undefined) patch.num_questions = data.numQuestions;
+  if (data.instructions !== undefined) patch.instructions = data.instructions;
+  if (data.fields !== undefined) patch.fields = data.fields;
+  if (data.startsAt !== undefined) patch.starts_at = data.startsAt;
+  if (data.durationMinutes !== undefined) patch.duration_minutes = data.durationMinutes;
+  if (data.status !== undefined) patch.status = data.status;
+  const { data: row, error } = await supabase
+    .from("mock_olympiads")
+    .update(patch)
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return fromMockOlympiadRow(row as MockOlympiadRow);
+}
+
+/** Replaces (or sets for the first time) a category's question paper —
+ *  removes the old file only after the new one's uploaded and the row's
+ *  updated, so a failed upload never leaves the row pointing at nothing. */
+export async function uploadMockOlympiadPdf(id: string, file: File): Promise<MockOlympiad> {
+  const newPath = `olympiad-papers/${id}-${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
+  await uploadFile(newPath, file);
+
+  const { data: existing } = await supabase
+    .from("mock_olympiads")
+    .select("pdf_path")
+    .eq("id", id)
+    .single();
+
+  const { data: row, error } = await supabase
+    .from("mock_olympiads")
+    .update({ pdf_path: newPath, pdf_file_name: file.name })
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) {
+    await removeFile(newPath);
+    throw error;
+  }
+
+  const oldPath = (existing as { pdf_path: string | null } | null)?.pdf_path;
+  if (oldPath && oldPath !== newPath) await removeFile(oldPath);
+
+  return fromMockOlympiadRow(row as MockOlympiadRow);
+}
+
+export async function deleteMockOlympiad(id: string): Promise<void> {
+  const { data: existing } = await supabase
+    .from("mock_olympiads")
+    .select("pdf_path")
+    .eq("id", id)
+    .single();
+  const { error } = await supabase.from("mock_olympiads").delete().eq("id", id);
+  if (error) throw error;
+  const oldPath = (existing as { pdf_path: string | null } | null)?.pdf_path;
+  if (oldPath) await removeFile(oldPath);
+}
+
+/** A signed URL for the question paper that expires exactly when the
+ *  olympiad's submission window does, not after a fixed buffer — so an
+ *  already-open PDF viewer can't keep showing the paper past the close
+ *  just because its signed URL happened to outlive the window. The
+ *  storage policy's own two-sided time check is the real enforcement;
+ *  this just keeps the URL's own lifetime from being longer than that. */
+export async function getMockOlympiadPdfUrl(
+  path: string,
+  startsAt: string,
+  durationMinutes: number
+): Promise<string> {
+  const closesAtMs = new Date(startsAt).getTime() + durationMinutes * 60_000;
+  const expiresIn = Math.max(1, Math.floor((closesAtMs - Date.now()) / 1000));
+  const { data, error } = await supabase.storage
+    .from(FILES_BUCKET)
+    .createSignedUrl(path, expiresIn);
+  if (error || !data) throw error ?? new Error("Could not create signed URL");
+  return data.signedUrl;
+}
+
+/** The "start" / "update particulars" action — no access code creates a
+ *  new submission and returns a freshly generated one; an access code
+ *  updates that existing submission's particulars. */
+export async function saveMockOlympiadParticulars(
+  olympiadId: string,
+  accessCode: string | null,
+  particulars: CustomFieldValues
+): Promise<{ id: string; accessCode: string; updatedAt: string }> {
+  const { data: rows, error } = await supabase.rpc("save_mock_olympiad_particulars", {
+    p_olympiad_id: olympiadId,
+    p_access_code: accessCode,
+    p_particulars: particulars,
+  });
+  if (error) throw error;
+  const row = (rows as { id: string; access_code: string; updated_at: string }[])[0];
+  return { id: row.id, accessCode: row.access_code, updatedAt: row.updated_at };
+}
+
+/** The per-answer-box "Save" button's action — replaces just that one
+ *  question's saved answer. */
+export async function saveMockOlympiadAnswer(
+  olympiadId: string,
+  accessCode: string,
+  questionNumber: number,
+  answerText: string
+): Promise<string> {
+  const { data: rows, error } = await supabase.rpc("save_mock_olympiad_answer", {
+    p_olympiad_id: olympiadId,
+    p_access_code: accessCode,
+    p_question_number: questionNumber,
+    p_answer_text: answerText,
+  });
+  if (error) throw error;
+  return (rows as { updated_at: string }[])[0].updated_at;
+}
+
+/** The "resume" lookup — null if the code doesn't match a submission for
+ *  this olympiad (there's no error thrown; a wrong/stale code is an
+ *  expected outcome here, not a failure). */
+export async function getMyMockOlympiadSubmission(
+  olympiadId: string,
+  accessCode: string
+): Promise<MockOlympiadSubmission | null> {
+  const { data: rows, error } = await supabase.rpc("get_my_mock_olympiad_submission", {
+    p_olympiad_id: olympiadId,
+    p_access_code: accessCode,
+  });
+  if (error) throw error;
+  const row = (rows as { id: string; particulars: CustomFieldValues; answers: Record<string, string>; updated_at: string }[])[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    accessCode,
+    particulars: row.particulars ?? {},
+    answers: row.answers ?? {},
+    updatedAt: row.updated_at,
+  };
+}
+
+interface MockOlympiadSubmissionRow {
+  id: string;
+  access_code: string;
+  particulars: CustomFieldValues;
+  answers: Record<string, string>;
+  updated_at: string;
+}
+
+/** Admin-only direct table read for the review/export page — the public
+ *  never gets a select policy on this table at all (see schema.sql). */
+export async function getMockOlympiadSubmissions(
+  olympiadId: string
+): Promise<MockOlympiadSubmission[]> {
+  const { data, error } = await supabase
+    .from("mock_olympiad_submissions")
+    .select("*")
+    .eq("olympiad_id", olympiadId)
+    .order("updated_at", { ascending: false });
+  if (error) throw error;
+  return (data as MockOlympiadSubmissionRow[]).map((row) => ({
+    id: row.id,
+    accessCode: row.access_code,
+    particulars: row.particulars ?? {},
+    answers: row.answers ?? {},
+    updatedAt: row.updated_at,
+  }));
+}
+
+// ---------- Site banner ----------
+
+interface SiteBannerRow {
+  message: string;
+  link_url: string | null;
+  enabled: boolean;
+  updated_at: string;
+}
+
+export async function getSiteBanner(): Promise<SiteBannerSettings> {
+  const { data, error } = await supabase
+    .from("site_banner")
+    .select("*")
+    .eq("id", 1)
+    .single();
+  if (error) throw error;
+  const row = data as SiteBannerRow;
+  return {
+    message: row.message,
+    linkUrl: row.link_url,
+    enabled: row.enabled,
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function updateSiteBanner(
+  data: Partial<{ message: string; linkUrl: string | null; enabled: boolean }>
+): Promise<SiteBannerSettings> {
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (data.message !== undefined) patch.message = data.message;
+  if (data.linkUrl !== undefined) patch.link_url = data.linkUrl;
+  if (data.enabled !== undefined) patch.enabled = data.enabled;
+  const { data: row, error } = await supabase
+    .from("site_banner")
+    .update(patch)
+    .eq("id", 1)
+    .select("*")
+    .single();
+  if (error) throw error;
+  const r = row as SiteBannerRow;
+  return { message: r.message, linkUrl: r.link_url, enabled: r.enabled, updatedAt: r.updated_at };
 }

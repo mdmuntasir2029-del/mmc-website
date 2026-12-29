@@ -332,7 +332,9 @@ export type AdminSection =
   | "frd_problem_of_the_day"
   | "frd_competitions"
   | "fests_events"
-  | "event_registrations";
+  | "event_registrations"
+  | "mock_olympiad"
+  | "site_banner";
 
 export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
   activity_log: "Club Activity Log",
@@ -352,6 +354,8 @@ export const ADMIN_SECTION_LABELS: Record<AdminSection, string> = {
   frd_competitions: "Competitions & Archive",
   fests_events: "Fests & Events",
   event_registrations: "Event Participants",
+  mock_olympiad: "Mock Olympiad",
+  site_banner: "Announcement Banner",
 };
 
 /** Major site sections/pages the admin can show or hide. */
@@ -370,7 +374,8 @@ export type SectionKey =
   | "testimonials"
   | "announcements"
   | "resources"
-  | "fests";
+  | "fests"
+  | "mock_olympiad";
 
 export const SECTION_KEYS: SectionKey[] = [
   "about",
@@ -388,6 +393,7 @@ export const SECTION_KEYS: SectionKey[] = [
   "testimonials",
   "announcements",
   "fests",
+  "mock_olympiad",
 ];
 
 export const SECTION_LABELS: Record<SectionKey, { title: string; desc: string }> = {
@@ -406,6 +412,7 @@ export const SECTION_LABELS: Record<SectionKey, { title: string; desc: string }>
   testimonials: { title: "What People Say", desc: "About page — testimonials from club personnel." },
   announcements: { title: "Announcements", desc: "Home page — admin-posted announcement images, and the hero's \"See Upcoming Events\" button target." },
   fests: { title: "Fests & Events", desc: "The /fests directory and event registration system — off by default; the contest/Fest Hub deployment's database seeds this to true, the real club database never does." },
+  mock_olympiad: { title: "Mock Olympiad", desc: "The /mock-olympiad landing page and its timed, anonymous practice-exam categories." },
 };
 
 /**
@@ -437,4 +444,44 @@ export const SECTION_DEFAULT_VISIBLE: Record<SectionKey, boolean> = {
   // so this default is what keeps it hidden there permanently; the
   // Fest Hub contest database's seed.sql inserts ('fests', true).
   fests: false,
+  mock_olympiad: true,
 };
+
+/** One category of the Mock Olympiad (e.g. "Primary", "Junior") — its own
+ *  question paper, schedule, particulars to collect, and answer sheet. */
+export interface MockOlympiad {
+  id: string;
+  slug: string;
+  name: string;
+  numQuestions: number;
+  pdfPath: string | null;
+  pdfFileName: string | null;
+  /** Shown to every participant, with a required "I have read and
+   *  understood this" checkbox, before they can start the exam. */
+  instructions: string;
+  fields: CustomFieldDef[];
+  startsAt: string;
+  durationMinutes: number;
+  status: FestStatus;
+  createdAt: string;
+}
+
+/** A visitor's answer sheet for one Mock Olympiad category — looked up
+ *  and resaved by accessCode, no visitor-account system (same "no
+ *  login" shape as EventRegistration above). */
+export interface MockOlympiadSubmission {
+  id: string;
+  accessCode: string;
+  particulars: CustomFieldValues;
+  /** Keyed by question number as a string, e.g. {"1": "42"}. */
+  answers: Record<string, string>;
+  updatedAt: string;
+}
+
+/** The single sitewide scrolling announcement strip. */
+export interface SiteBannerSettings {
+  message: string;
+  linkUrl: string | null;
+  enabled: boolean;
+  updatedAt: string;
+}

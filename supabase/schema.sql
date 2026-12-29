@@ -178,6 +178,7 @@ as $$
       when 'resources' then 'resources'
       when 'articles' then 'articles'
       when 'competition-archive' then 'frd_competitions'
+      when 'olympiad-papers' then 'mock_olympiad'
     end
     when 'mmc-public' then case coalesce((storage.foldername(object_name))[1], '')
       -- Older session photos were uploaded to the bucket root.
@@ -668,7 +669,7 @@ create table if not exists site_sections (
 insert into site_sections (key) values
   ('about'), ('session_photos'), ('lineup'), ('activity_slideshow'),
   ('awards'), ('articles'), ('resources'), ('leaderboard'), ('hall_of_fame'),
-  ('current_lineup'), ('testimonials'), ('announcements')
+  ('current_lineup'), ('testimonials'), ('announcements'), ('mock_olympiad')
 on conflict (key) do nothing;
 
 -- Note: if your site_sections table already has a `hall_of_fame` row
@@ -1298,3 +1299,259 @@ as $$
 $$;
 
 grant execute on function get_event_seat_counts() to anon, authenticated;
+
+-- ========== Mock Olympiad ==========
+-- A timed, anonymous practice exam per category (e.g. Primary, Junior).
+-- Same "no-login secret code" shape as Fest Hub's event_registrations
+-- above: visitors never get a public policy on the submissions table at
+-- all, only the SECURITY DEFINER RPCs below, which enforce the open
+-- window server-side on every write. Admins manage everything directly
+-- through has_admin_section('mock_olympiad').
+
+create table if not exists mock_olympiads (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  name text not null,
+  num_questions integer not null check (num_questions > 0),
+  pdf_path text,
+  pdf_file_name text,
+  -- Shown to every participant, with a required "I have read and
+  -- understood this" checkbox, before they can start the exam.
+  instructions text not null default '',
+  -- Array of CustomFieldDef (see src/lib/types.ts) — which particulars
+  -- (class, section, student code, phone, ...) this category collects.
+  -- Same schemaless jsonb approach as events.custom_fields above.
+  fields jsonb not null default '[]'::jsonb,
+  starts_at timestamptz not null,
+  duration_minutes integer not null default 60 check (duration_minutes > 0),
+  status text not null default 'draft' check (status in ('draft', 'published', 'archived')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists mock_olympiad_submissions (
+  id uuid primary key default gen_random_uuid(),
+  olympiad_id uuid not null references mock_olympiads (id) on delete cascade,
+  access_code text not null unique,
+  particulars jsonb not null default '{}'::jsonb,
+  -- {"1": "answer to Q1", "2": "answer to Q2", ...} — keyed by question
+  -- number as text, one key per saved answer box.
+  answers jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists mock_olympiad_submissions_olympiad_idx
+  on mock_olympiad_submissions (olympiad_id);
+
+alter table mock_olympiads enable row level security;
+alter table mock_olympiad_submissions enable row level security;
+
+-- Visible to everyone once published — this only reveals the category's
+-- name/schedule/question count/field list, never the PDF bytes (gated
+-- separately by the storage policy below) or anyone's submission.
+drop policy if exists "mock_olympiads_public_select" on mock_olympiads;
+create policy "mock_olympiads_public_select" on mock_olympiads
+  for select to anon, authenticated
+  using (status = 'published');
+
+drop policy if exists "mock_olympiads_admin_write" on mock_olympiads;
+create policy "mock_olympiads_admin_write" on mock_olympiads
+  for all using ((select has_admin_section('mock_olympiad'))) with check ((select has_admin_section('mock_olympiad')));
+
+-- No public policy at all — every visitor read/write goes through the
+-- RPCs below, never this table directly (same pattern as
+-- event_registrations above).
+drop policy if exists "mock_olympiad_submissions_admin_all" on mock_olympiad_submissions;
+create policy "mock_olympiad_submissions_admin_all" on mock_olympiad_submissions
+  for all using ((select has_admin_section('mock_olympiad'))) with check ((select has_admin_section('mock_olympiad')));
+
+-- Short, readable access codes (e.g. OLY-7K2Q9F) — same approach as
+-- generate_ticket_code() above, just a different prefix/table.
+create or replace function generate_olympiad_code() returns text
+language plpgsql
+set search_path = public, extensions
+as $$
+declare
+  candidate text;
+  tries integer := 0;
+begin
+  loop
+    candidate := 'OLY-' || upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 6));
+    exit when not exists (select 1 from mock_olympiad_submissions where access_code = candidate);
+    tries := tries + 1;
+    if tries > 20 then
+      raise exception 'Could not generate a unique access code';
+    end if;
+  end loop;
+  return candidate;
+end;
+$$;
+
+-- Single source of truth for "is this olympiad currently open" — used by
+-- every RPC below and by the storage policy further down, so the window
+-- can never drift between them.
+create or replace function is_mock_olympiad_open(oly mock_olympiads) returns boolean
+language sql stable
+as $$
+  select oly.status = 'published'
+    and now() between oly.starts_at and oly.starts_at + (oly.duration_minutes || ' minutes')::interval;
+$$;
+
+-- The "start" / "update particulars" action. No access code → creates a
+-- new submission and returns a freshly generated one. An access code →
+-- updates that existing submission's particulars (raises if it doesn't
+-- match one for this olympiad). Only ever touches `particulars`, never
+-- `answers` — see save_mock_olympiad_answer() below for that.
+create or replace function save_mock_olympiad_particulars(
+  p_olympiad_id uuid,
+  p_access_code text default null,
+  p_particulars jsonb default '{}'::jsonb
+) returns table (id uuid, access_code text, updated_at timestamptz)
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  oly mock_olympiads%rowtype;
+  row_id uuid;
+  row_code text;
+  row_updated timestamptz;
+begin
+  select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
+  if not found or not is_mock_olympiad_open(oly) then
+    raise exception 'This olympiad is not currently open.';
+  end if;
+
+  if p_access_code is null or p_access_code = '' then
+    row_code := generate_olympiad_code();
+    insert into mock_olympiad_submissions (olympiad_id, access_code, particulars)
+    values (p_olympiad_id, row_code, coalesce(p_particulars, '{}'::jsonb))
+    returning mock_olympiad_submissions.id, mock_olympiad_submissions.updated_at
+    into row_id, row_updated;
+  else
+    update mock_olympiad_submissions
+    set particulars = coalesce(p_particulars, '{}'::jsonb),
+        updated_at = now()
+    where olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
+    returning mock_olympiad_submissions.id, mock_olympiad_submissions.access_code, mock_olympiad_submissions.updated_at
+    into row_id, row_code, row_updated;
+    if not found then
+      raise exception 'No submission found for that access code on this olympiad.';
+    end if;
+  end if;
+
+  return query select row_id, row_code, row_updated;
+end;
+$$;
+
+grant execute on function save_mock_olympiad_particulars(uuid, text, jsonb) to anon, authenticated;
+
+-- The per-answer-box "Save" button. Replaces just that one question's
+-- saved answer — a plain overwrite, which from the caller's side is
+-- exactly "the old answer is deleted and the new one saved".
+create or replace function save_mock_olympiad_answer(
+  p_olympiad_id uuid,
+  p_access_code text,
+  p_question_number integer,
+  p_answer_text text
+) returns table (updated_at timestamptz)
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  oly mock_olympiads%rowtype;
+  row_updated timestamptz;
+begin
+  select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
+  if not found or not is_mock_olympiad_open(oly) then
+    raise exception 'This olympiad is not currently open.';
+  end if;
+  if p_question_number < 1 or p_question_number > oly.num_questions then
+    raise exception 'Question % is out of range for this olympiad.', p_question_number;
+  end if;
+
+  update mock_olympiad_submissions
+  set answers = jsonb_set(answers, array[p_question_number::text], to_jsonb(coalesce(p_answer_text, '')), true),
+      updated_at = now()
+  where olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
+  returning mock_olympiad_submissions.updated_at into row_updated;
+
+  if not found then
+    raise exception 'No submission found for that access code on this olympiad.';
+  end if;
+
+  return query select row_updated;
+end;
+$$;
+
+grant execute on function save_mock_olympiad_answer(uuid, text, integer, text) to anon, authenticated;
+
+-- The "resume" lookup — only returns a row if the access code matches,
+-- so knowing an olympiad's id alone isn't enough to see anyone's
+-- submission. No time/open check (unlike the two writes above): a
+-- visitor can still view their saved answers after the window closes,
+-- they just can't save new ones.
+create or replace function get_my_mock_olympiad_submission(p_olympiad_id uuid, p_access_code text)
+returns table (id uuid, particulars jsonb, answers jsonb, updated_at timestamptz)
+language sql security definer stable
+set search_path = public
+as $$
+  select s.id, s.particulars, s.answers, s.updated_at
+  from mock_olympiad_submissions s
+  where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code;
+$$;
+
+grant execute on function get_my_mock_olympiad_submission(uuid, text) to anon, authenticated;
+
+-- Question papers live under "olympiad-papers/" in the existing private
+-- mmc-files bucket. Public read is gated two-sided by the same open
+-- window as the RPCs above — the paper is unreadable both before the
+-- start and after the close, not just before the start. Admin
+-- read/write/delete already works via the existing has_admin_section()
+-- storage policies (storage_object_section() maps this folder to
+-- 'mock_olympiad' above), so no separate admin policy is needed here.
+drop policy if exists "mmc_files_public_read_olympiad_papers" on storage.objects;
+create policy "mmc_files_public_read_olympiad_papers" on storage.objects
+  for select to anon, authenticated
+  using (
+    bucket_id = 'mmc-files'
+    and (storage.foldername(name))[1] = 'olympiad-papers'
+    and exists (
+      select 1 from mock_olympiads o
+      where o.pdf_path = storage.objects.name and is_mock_olympiad_open(o)
+    )
+  );
+
+-- ========== Site banner ==========
+-- A single sitewide scrolling announcement strip, shown on every page
+-- when enabled. Singleton table (the `id = 1` check keeps it to exactly
+-- one row) so there's always something to upsert into, never a missing
+-- row to handle client-side.
+
+create table if not exists site_banner (
+  id integer primary key default 1 check (id = 1),
+  message text not null default '',
+  link_url text,
+  enabled boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+-- Seeded with the Jan 2027 BDMO mock olympiad announcement, already
+-- enabled. `on conflict do nothing` means a later admin edit (or
+-- disabling it once the event has passed) is never overwritten by
+-- re-running this file.
+insert into site_banner (id, message, link_url, enabled) values (
+  1,
+  'Assalamualaikum — the BDMO 2027 Dhaka Regional Round is near (Jan 2, 2027). Try our Mock Olympiad: questions go live on this site Jan 1, 2027, 3-4 PM, for both Primary and Junior categories.',
+  '/mock-olympiad',
+  true
+) on conflict (id) do nothing;
+
+alter table site_banner enable row level security;
+
+drop policy if exists "site_banner_public_select" on site_banner;
+create policy "site_banner_public_select" on site_banner
+  for select to anon, authenticated using (true);
+
+drop policy if exists "site_banner_admin_write" on site_banner;
+create policy "site_banner_admin_write" on site_banner
+  for all using ((select has_admin_section('site_banner'))) with check ((select has_admin_section('site_banner')));

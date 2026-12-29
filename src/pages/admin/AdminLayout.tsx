@@ -77,12 +77,19 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: "Mock Olympiad",
+    items: [
+      { to: "/admin/mock-olympiad", label: "Categories", Icon: IconCalendar, section: "mock_olympiad" },
+    ],
+  },
+  {
     label: "Site-wide",
     items: [
       { to: "/admin/activity-log", label: "Club Activity Log", Icon: IconCalendar, section: "activity_log" },
       { to: "/admin/forum", label: "Executive Forum", Icon: IconChat, section: "forum" },
       { to: "/admin/olympiad-registrations", label: "Olympiad Registrations", Icon: IconUsers, section: "olympiad_registrations" },
       { to: "/admin/site-sections", label: "Site Sections", Icon: IconEye, section: "site_sections" },
+      { to: "/admin/site-banner", label: "Announcement Banner", Icon: IconChat, section: "site_banner" },
     ],
   },
   {

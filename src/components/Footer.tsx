@@ -62,6 +62,11 @@ export default function Footer() {
                   <Link to="/hall-of-fame">Hall of Fame</Link>
                 </li>
               )}
+              {sections.mock_olympiad && (
+                <li>
+                  <Link to="/mock-olympiad">Mock Olympiad</Link>
+                </li>
+              )}
             </ul>
           </div>
 
