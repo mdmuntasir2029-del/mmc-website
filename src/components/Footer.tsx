@@ -84,13 +84,11 @@ export default function Footer() {
               <span className="footer-contact-label">Developer</span>
               <div className="footer-contact-name">Muntasir Zaman</div>
               <a
-                href="https://wa.me/8801402455560"
-                target="_blank"
-                rel="noreferrer"
+                href="mailto:mdmuntasir.2029@gmail.com"
                 className="footer-contact-link"
-                aria-label="Message developer Muntasir Zaman on WhatsApp at 01402455560"
+                aria-label="Email developer Muntasir Zaman at mdmuntasir.2029@gmail.com"
               >
-                01402455560
+                mdmuntasir.2029@gmail.com
               </a>
             </div>
           </div>
