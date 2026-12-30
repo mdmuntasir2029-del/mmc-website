@@ -16,6 +16,7 @@ export default function AdminCompetitions() {
 
   const [name, setName] = useState("");
   const [eventDate, setEventDate] = useState(todayISO());
+  const [eventTime, setEventTime] = useState("");
 
   const [contestName, setContestName] = useState("");
   const [contestYear, setContestYear] = useState("");
@@ -50,8 +51,9 @@ export default function AdminCompetitions() {
     }
     setSubmitting(true);
     try {
-      await db.addUpcomingCompetition({ name: name.trim(), eventDate });
+      await db.addUpcomingCompetition({ name: name.trim(), eventDate, eventTime: eventTime || null });
       setName("");
+      setEventTime("");
       load();
     } catch {
       setError("Could not add this competition.");
@@ -146,7 +148,19 @@ export default function AdminCompetitions() {
                     onChange={(e) => setEventDate(e.target.value)}
                   />
                 </div>
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label>Start time (Bangladesh time, optional)</label>
+                  <input
+                    type="time"
+                    value={eventTime}
+                    onChange={(e) => setEventTime(e.target.value)}
+                  />
+                </div>
               </div>
+              <p style={{ margin: "10px 0 0", fontSize: "0.85rem", opacity: 0.7 }}>
+                The home page counts down to this time. Without one, it counts
+                down to the start of the day.
+              </p>
               <button
                 className="btn btn-primary"
                 type="submit"
@@ -168,7 +182,7 @@ export default function AdminCompetitions() {
                 <thead>
                   <tr>
                     <th>Name</th>
-                    <th>Date</th>
+                    <th>Date &amp; time</th>
                     <th style={{ width: 90 }} />
                   </tr>
                 </thead>
@@ -176,7 +190,10 @@ export default function AdminCompetitions() {
                   {upcoming.map((u) => (
                     <tr key={u.id}>
                       <td>{u.name}</td>
-                      <td>{u.eventDate}</td>
+                      <td>
+                        {u.eventDate}
+                        {u.eventTime && ` ${u.eventTime}`}
+                      </td>
                       <td>
                         <button
                           className="btn btn-danger btn-sm"

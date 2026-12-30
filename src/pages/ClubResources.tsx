@@ -65,6 +65,16 @@ export default function ClubResources() {
           <p>Presentations, quizzes, and question banks shared by the club.</p>
         </div>
 
+        <aside className="resources-notice" aria-label="Copyright notice">
+          <p>
+            Not all materials here are owned by Manarat Mathletes Club. It is
+            only re-distributed for educational purposes. Where due, credits
+            and sources are mentioned. For any copyright claims or take-down
+            requests, contact:{" "}
+            <a href="mailto:manaratmathletesclub@gmail.com">manaratmathletesclub@gmail.com</a>
+          </p>
+        </aside>
+
         {loading ? (
           <p style={{ textAlign: "center" }}>Loading...</p>
         ) : isEmpty ? (

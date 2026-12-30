@@ -10,26 +10,43 @@ import { useSiteSections } from "../hooks/useSiteSections";
 import SplitHeading from "./motion/SplitHeading";
 import Reveal from "./motion/Reveal";
 
-function startOfDay(isoDate: string): number {
-  return new Date(isoDate + "T00:00:00").getTime();
+// Contest dates and times are the club's local time (Bangladesh, UTC+6),
+// so the countdown ends at the same moment for every visitor, wherever
+// their device thinks it is.
+const CLUB_UTC_OFFSET = "+06:00";
+
+/** When the contest starts: its time on its date, or the start of the day. */
+function contestStart(c: UpcomingCompetition): number {
+  return new Date(`${c.eventDate}T${c.eventTime ?? "00:00"}:00${CLUB_UTC_OFFSET}`).getTime();
 }
 
-function useCountdown(targetISODate: string | null) {
+/** The end of the contest's day: until then it stays on the home page. */
+function contestDayEnd(c: UpcomingCompetition): number {
+  return new Date(`${c.eventDate}T23:59:59${CLUB_UTC_OFFSET}`).getTime();
+}
+
+function useCountdown(target: number | null) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!targetISODate) return;
+    if (target === null) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [targetISODate]);
+  }, [target]);
 
-  if (!targetISODate) return null;
-  const diff = Math.max(0, startOfDay(targetISODate) - now);
+  if (target === null) return null;
+  const diff = Math.max(0, target - now);
   return {
     days: Math.floor(diff / 86400000),
     hours: Math.floor((diff % 86400000) / 3600000),
     minutes: Math.floor((diff % 3600000) / 60000),
     seconds: Math.floor((diff % 60000) / 1000),
   };
+}
+
+/** "20:30" → "8:30 PM" (no Date involved, so no time-zone shift). */
+function formatTime(hhmm: string): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
 function formatDate(isoDate: string): string {
@@ -52,11 +69,7 @@ export default function Competitions() {
   const [upcoming, setUpcoming] = useState<UpcomingCompetition[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [today] = useState(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  });
+  const [loadedAt] = useState(() => Date.now());
 
   useEffect(() => {
     Promise.all([
@@ -73,9 +86,9 @@ export default function Competitions() {
       .finally(() => setLoaded(true));
   }, []);
 
-  // The list is sorted by date; skip contests that have already happened.
-  const nextEvent = upcoming.find((c) => startOfDay(c.eventDate) >= today) ?? null;
-  const countdown = useCountdown(nextEvent?.eventDate ?? null);
+  // The list is sorted by date; skip contests whose day has already ended.
+  const nextEvent = upcoming.find((c) => contestDayEnd(c) >= loadedAt) ?? null;
+  const countdown = useCountdown(nextEvent ? contestStart(nextEvent) : null);
 
   async function handleDownload(path: string, id: string) {
     setDownloadingId(id);
@@ -97,7 +110,16 @@ export default function Competitions() {
             <span className="brand-rule" aria-hidden="true" />
             Competitions
           </span>
-          <SplitHeading parts={[{ text: "Contests, rankings and" }, { text: "past papers", accent: true }]} />
+          <SplitHeading
+            parts={[
+              { text: "Contests, rankings and" },
+              {
+                text: "past papers",
+                accent: true,
+                ...(sections.resources ? { to: "/club-publications/resources" } : {}),
+              },
+            ]}
+          />
         </div>
 
         <Reveal className="competitions-grid">
@@ -105,13 +127,21 @@ export default function Competitions() {
             <div className="card comp-card comp-countdown">
               <span className="comp-label">Next contest</span>
               <h3>{nextEvent.name}</h3>
-              <time className="comp-date" dateTime={nextEvent.eventDate}>
+              <time
+                className="comp-date"
+                dateTime={
+                  nextEvent.eventTime
+                    ? `${nextEvent.eventDate}T${nextEvent.eventTime}${CLUB_UTC_OFFSET}`
+                    : nextEvent.eventDate
+                }
+              >
                 {formatDate(nextEvent.eventDate)}
+                {nextEvent.eventTime && `, ${formatTime(nextEvent.eventTime)}`}
               </time>
               <div
                 className="comp-countdown-row"
                 role="timer"
-                aria-label={`${countdown.days} days, ${countdown.hours} hours to go`}
+                aria-label={`${countdown.days} days, ${countdown.hours} hours, ${countdown.minutes} minutes to go`}
               >
                 {(
                   [

@@ -205,6 +205,8 @@ export interface UpcomingCompetition {
   id: string;
   name: string;
   eventDate: string;
+  /** "HH:MM", Bangladesh time; null means the start of eventDate. */
+  eventTime: string | null;
   createdAt: string;
 }
 

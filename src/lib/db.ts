@@ -1415,6 +1415,8 @@ interface UpcomingCompetitionRow {
   id: string;
   name: string;
   event_date: string;
+  /** Postgres time ("20:30:00"); missing on databases without the column. */
+  event_time?: string | null;
   created_at: string;
 }
 
@@ -1423,6 +1425,7 @@ function fromUpcomingCompetitionRow(row: UpcomingCompetitionRow): UpcomingCompet
     id: row.id,
     name: row.name,
     eventDate: row.event_date,
+    eventTime: row.event_time ? row.event_time.slice(0, 5) : null,
     createdAt: row.created_at,
   };
 }
@@ -1439,10 +1442,15 @@ export async function getUpcomingCompetitions(): Promise<UpcomingCompetition[]> 
 export async function addUpcomingCompetition(data: {
   name: string;
   eventDate: string;
+  eventTime?: string | null;
 }): Promise<UpcomingCompetition> {
   const { data: row, error } = await supabase
     .from("upcoming_competitions")
-    .insert({ name: data.name, event_date: data.eventDate })
+    .insert({
+      name: data.name,
+      event_date: data.eventDate,
+      ...(data.eventTime ? { event_time: data.eventTime } : {}),
+    })
     .select("*")
     .single();
   if (error) throw error;
