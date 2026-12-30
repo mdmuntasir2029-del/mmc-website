@@ -262,6 +262,12 @@ export interface CustomFieldDef {
   required: boolean;
   /** Only used when type === "select". */
   options: string[] | null;
+  /** Mock Olympiad only, so far: at most one field per category may set
+   *  this — a second submission can't reuse the same value (trimmed,
+   *  case-insensitive) as an existing one, so the same person can't get
+   *  around it just by typing a different name. Optional/omitted
+   *  everywhere else this type is used (event custom fields). */
+  unique?: boolean;
 }
 
 export type CustomFieldValues = Record<string, string>;

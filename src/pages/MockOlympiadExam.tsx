@@ -38,6 +38,33 @@ interface AnswerFieldState {
 
 const EMPTY_ANSWER_STATE: AnswerFieldState = { status: "idle", savedAt: null, retryCount: 0 };
 
+// A soft, same-browser nudge against accidentally starting a second
+// submission — not real enforcement (a different browser, incognito
+// window, or cleared storage bypasses it trivially). The actual
+// enforcement is server-side: mock_olympiad_check_unique_field() in
+// schema.sql rejects a second submission that reuses the same value for
+// whichever particulars field the admin marked "Must be unique".
+function startedStorageKey(olympiadId: string): string {
+  return `mock_olympiad_started_${olympiadId}`;
+}
+
+function readStartedElsewhere(olympiadId: string): string | null {
+  try {
+    return localStorage.getItem(startedStorageKey(olympiadId));
+  } catch {
+    return null;
+  }
+}
+
+function rememberStarted(olympiadId: string, accessCode: string): void {
+  try {
+    localStorage.setItem(startedStorageKey(olympiadId), accessCode);
+  } catch {
+    // Storage unavailable (private browsing, quota, etc.) — the nudge
+    // just won't show up next time; nothing else depends on it.
+  }
+}
+
 export default function MockOlympiadExam() {
   const { slug, accessCode: accessCodeParam } = useParams<{ slug: string; accessCode?: string }>();
   const navigate = useNavigate();
@@ -52,6 +79,7 @@ export default function MockOlympiadExam() {
   const [submission, setSubmission] = useState<MockOlympiadSubmission | null>(null);
   const [resumeError, setResumeError] = useState("");
   const [resumeCodeInput, setResumeCodeInput] = useState("");
+  const [startedElsewhereCode, setStartedElsewhereCode] = useState<string | null>(null);
 
   const [agreedToInstructions, setAgreedToInstructions] = useState(false);
   const [particulars, setParticulars] = useState<CustomFieldValues>({});
@@ -83,6 +111,11 @@ export default function MockOlympiadExam() {
       .catch(() => setOlympiad(null))
       .finally(() => setDataLoaded(true));
   }, [slug]);
+
+  useEffect(() => {
+    if (!olympiad) return;
+    setStartedElsewhereCode(readStartedElsewhere(olympiad.id));
+  }, [olympiad]);
 
   const phase = olympiad ? olympiadPhase(olympiad, now) : "not_started";
   const closesAtMs = olympiad ? new Date(olympiad.startsAt).getTime() + olympiad.durationMinutes * 60_000 : 0;
@@ -126,6 +159,8 @@ export default function MockOlympiadExam() {
         setParticulars(sub.particulars);
         setAnswerInputs(sub.answers);
         answerInputsRef.current = sub.answers;
+        rememberStarted(olympiad.id, accessCodeParam);
+        setStartedElsewhereCode(accessCodeParam);
       })
       .catch((err) => setResumeError(describeError(err)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -183,6 +218,7 @@ export default function MockOlympiadExam() {
       setParticularsSavedAt(result.updatedAt);
       if (!submission) {
         setSubmission({ id: result.id, accessCode: result.accessCode, particulars, answers: {}, updatedAt: result.updatedAt });
+        rememberStarted(olympiad.id, result.accessCode);
         navigate(`/mock-olympiad/${slug}/${result.accessCode}`, { replace: true });
       }
     } catch (err) {
@@ -355,6 +391,22 @@ export default function MockOlympiadExam() {
                 <button className="btn btn-secondary" type="submit">View my answers</button>
               </form>
               {resumeError && <div className="form-msg error">{resumeError}</div>}
+            </div>
+          )}
+
+          {phase === "open" && !submission && startedElsewhereCode && (
+            <div className="olympiad-already-started-notice">
+              It looks like you already started this category in this
+              browser.{" "}
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => navigate(`/mock-olympiad/${slug}/${startedElsewhereCode}`)}
+              >
+                Resume that submission
+              </button>{" "}
+              instead of starting a new one, unless this is someone else
+              using the same device.
             </div>
           )}
 

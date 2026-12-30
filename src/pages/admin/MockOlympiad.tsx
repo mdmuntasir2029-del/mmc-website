@@ -11,9 +11,11 @@ interface FieldFormRow {
   type: CustomFieldType;
   required: boolean;
   optionsText: string;
+  /** At most one row may set this — see CustomFieldDef.unique. */
+  unique: boolean;
 }
 
-const EMPTY_FIELD: FieldFormRow = { label: "", type: "text", required: false, optionsText: "" };
+const EMPTY_FIELD: FieldFormRow = { label: "", type: "text", required: false, optionsText: "", unique: false };
 
 const EMPTY_FORM = {
   slug: "",
@@ -52,6 +54,7 @@ function toFieldDefs(rows: FieldFormRow[]): CustomFieldDef[] {
         type: r.type,
         required: r.required,
         options: r.type === "select" ? r.optionsText.split(",").map((o) => o.trim()).filter(Boolean) : null,
+        unique: r.unique,
       };
     });
 }
@@ -62,6 +65,7 @@ function fromFieldDefs(defs: CustomFieldDef[]): FieldFormRow[] {
     type: d.type,
     required: d.required,
     optionsText: (d.options ?? []).join(", "),
+    unique: d.unique ?? false,
   }));
 }
 
@@ -116,6 +120,14 @@ export default function AdminMockOlympiad() {
   }
   function removeFieldRow(index: number) {
     setForm((f) => ({ ...f, fields: f.fields.filter((_, i) => i !== index) }));
+  }
+  // At most one field can be the uniqueness key — checking one unchecks
+  // any other, rather than allowing an ambiguous multi-field selection.
+  function setUniqueFieldRow(index: number, value: boolean) {
+    setForm((f) => ({
+      ...f,
+      fields: f.fields.map((row, i) => ({ ...row, unique: value && i === index })),
+    }));
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -340,6 +352,14 @@ export default function AdminMockOlympiad() {
                   />
                   Required
                 </label>
+                <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: "0.85rem" }}>
+                  <input
+                    type="checkbox"
+                    checked={row.unique}
+                    onChange={(e) => setUniqueFieldRow(i, e.target.checked)}
+                  />
+                  Must be unique
+                </label>
                 <button type="button" className="btn btn-danger btn-sm" onClick={() => removeFieldRow(i)}>
                   Remove
                 </button>
@@ -348,6 +368,13 @@ export default function AdminMockOlympiad() {
             <button type="button" className="btn btn-secondary btn-sm" onClick={addFieldRow}>
               + Add field
             </button>
+            <p style={{ fontSize: "0.85rem", color: "var(--ink-soft)", marginTop: 8 }}>
+              At most one field can be marked "Must be unique" — e.g. Student
+              Code or Phone Number. A second submission can't reuse the same
+              value (not case-sensitive), so the same person can't get
+              around it just by typing a different name. Leave it off any
+              field a student could plausibly share with a sibling/friend.
+            </p>
           </div>
 
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>

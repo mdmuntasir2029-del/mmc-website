@@ -918,6 +918,17 @@ html.has-site-banner {
   border-color: var(--color-accent);
 }
 
+/* When applied to a <button> instead of an <a> — reset the native
+   button chrome so it reads as plain inline text. */
+button.text-link {
+  background: none;
+  border: none;
+  border-bottom: 2px solid var(--color-accent-border);
+  border-radius: 0;
+  padding: 0 0 2px;
+  cursor: pointer;
+}
+
 .info-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4883,6 +4894,24 @@ tr:hover td {
   color: #ffdcd5;
   font-weight: 600;
   text-align: center;
+}
+
+/* A same-browser nudge, not a hard block — a visitor's own earlier
+   submission on this device, surfaced before they fill the form in
+   again. See the comment above startedStorageKey() in
+   MockOlympiadExam.tsx for why this is only a soft measure. */
+.olympiad-already-started-notice {
+  margin: 16px 0;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(143, 217, 138, 0.1);
+  border: 1px solid rgba(143, 217, 138, 0.35);
+  color: var(--text-on-dark);
+  text-align: center;
+}
+
+.olympiad-already-started-notice .text-link {
+  font-weight: 700;
 }
 
 @media (max-width: 900px) {

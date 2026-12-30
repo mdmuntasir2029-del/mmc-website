@@ -1521,6 +1521,60 @@ as $$
     and now() between oly.starts_at and oly.starts_at + (oly.duration_minutes || ' minutes')::interval;
 $$;
 
+-- The particulars field (if any) marked "unique" by the admin — e.g.
+-- Student Code or Phone Number — as the whole CustomFieldDef object, so
+-- callers can read both its key (to look up the submitted value) and its
+-- label (for the error message). At most one field is ever marked this
+-- way (the admin UI enforces it); this just takes whichever comes first
+-- if that were ever violated directly in the database.
+create or replace function mock_olympiad_unique_field(oly mock_olympiads) returns jsonb
+language sql stable
+as $$
+  select f
+  from jsonb_array_elements(oly.fields) f
+  where (f ->> 'unique')::boolean is true
+  limit 1;
+$$;
+
+-- Raises if another submission for this olympiad already used the same
+-- (trimmed, case-insensitive) value for the admin's chosen uniqueness
+-- field — so the same person can't get a second submission in just by
+-- typing a different name. p_excluding_code lets an existing submission
+-- keep its own value when merely re-saving its particulars.
+create or replace function mock_olympiad_check_unique_field(
+  oly mock_olympiads,
+  p_particulars jsonb,
+  p_excluding_code text
+) returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  uniq_field jsonb := mock_olympiad_unique_field(oly);
+  uniq_key text;
+  uniq_value text;
+  already_exists boolean;
+begin
+  if uniq_field is null then
+    return;
+  end if;
+  uniq_key := uniq_field ->> 'key';
+  uniq_value := trim(lower(coalesce(p_particulars ->> uniq_key, '')));
+  if uniq_value = '' then
+    return;
+  end if;
+  select exists(
+    select 1 from mock_olympiad_submissions
+    where olympiad_id = oly.id
+      and trim(lower(particulars ->> uniq_key)) = uniq_value
+      and (p_excluding_code is null or p_excluding_code = '' or access_code <> p_excluding_code)
+  ) into already_exists;
+  if already_exists then
+    raise exception 'A submission already exists for this %. If this is you, use the access code you were given instead of starting a new one.', uniq_field ->> 'label';
+  end if;
+end;
+$$;
+
 -- The "start" / "update particulars" action. No access code → creates a
 -- new submission and returns a freshly generated one. An access code →
 -- updates that existing submission's particulars (raises if it doesn't
@@ -1545,6 +1599,8 @@ begin
   if not found or not is_mock_olympiad_open(oly) then
     raise exception 'This olympiad is not currently open.';
   end if;
+
+  perform mock_olympiad_check_unique_field(oly, coalesce(p_particulars, '{}'::jsonb), p_access_code);
 
   if p_access_code is null or p_access_code = '' then
     row_code := generate_olympiad_code();
