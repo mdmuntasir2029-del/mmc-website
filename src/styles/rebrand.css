@@ -116,6 +116,32 @@
   color: var(--color-accent);
 }
 
+/* A heading part that links somewhere (SplitHeading `to`): the words
+   keep their look and gain an underline on hover and keyboard focus. */
+:root[data-brand] .split-link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+:root[data-brand] .split-link .split-word-inner {
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.05em;
+  text-underline-offset: 0.06em;
+  text-decoration-color: transparent;
+  transition: text-decoration-color 0.2s var(--ease-ui);
+}
+
+:root[data-brand] .split-link:hover .split-word-inner,
+:root[data-brand] .split-link:focus-visible .split-word-inner {
+  text-decoration-color: currentColor;
+}
+
+:root[data-brand] .split-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
 /* Labels: the only uppercase left in the system, small and tracked. */
 :root[data-brand] .eyebrow {
   display: inline-flex;
@@ -844,6 +870,7 @@
 }
 
 :root[data-brand] .footer-quicklinks a,
+:root[data-brand] .footer-quicklinks .footer-tour-link,
 :root[data-brand] .footer-social,
 :root[data-brand] .footer-contact-link {
   display: inline-flex;
@@ -859,6 +886,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   :root[data-brand] .footer-quicklinks a:hover,
+  :root[data-brand] .footer-quicklinks .footer-tour-link:hover,
   :root[data-brand] .footer-social:hover,
   :root[data-brand] .footer-contact-link:hover {
     color: var(--color-accent);

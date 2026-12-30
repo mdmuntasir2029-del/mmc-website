@@ -68,6 +68,15 @@ export default function Footer() {
                   <Link to="/mock-olympiad">Mock Olympiad</Link>
                 </li>
               )}
+              <li>
+                <button
+                  type="button"
+                  className="footer-tour-link"
+                  onClick={() => window.dispatchEvent(new Event(START_TOUR_EVENT))}
+                >
+                  Take the tour
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -87,14 +96,13 @@ export default function Footer() {
               </a>
             </div>
             <div className="footer-contact-item">
-              <span className="footer-contact-label">Developer</span>
-              <div className="footer-contact-name">Muntasir Zaman</div>
+              <span className="footer-contact-label">Email</span>
               <a
-                href="mailto:mdmuntasir.2029@gmail.com"
+                href="mailto:manaratmathletesclub@gmail.com"
                 className="footer-contact-link"
-                aria-label="Email developer Muntasir Zaman at mdmuntasir.2029@gmail.com"
+                aria-label="Email Manarat Mathletes Club at manaratmathletesclub@gmail.com"
               >
-                mdmuntasir.2029@gmail.com
+                manaratmathletesclub@gmail.com
               </a>
             </div>
           </div>
@@ -102,13 +110,6 @@ export default function Footer() {
 
         <div className="footer-bottom">
           <span>&copy; {new Date().getFullYear()} Manarat Mathletes Club</span>
-          <button
-            type="button"
-            className="footer-tour-link"
-            onClick={() => window.dispatchEvent(new Event(START_TOUR_EVENT))}
-          >
-            Take the tour
-          </button>
           <span>Developed by Muntasir B28</span>
         </div>
       </div>

@@ -1,12 +1,15 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { Fragment } from "react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { DUR, EASE_OUT_LUXE, easedStagger } from "./motionTokens";
 
 export interface HeadingPart {
   text: string;
   /** Renders the words in the italic accent (the one emphasis per heading). */
   accent?: boolean;
+  /** Makes this part one link (to a route in the site). */
+  to?: string;
 }
 
 type Tag = "h1" | "h2" | "p";
@@ -40,18 +43,21 @@ export default function SplitHeading({
   const Comp = motion[as];
 
   let wordIndex = 0;
-  const words = parts.flatMap((part, pi) =>
-    part.text
+  const groups = parts.map((part, pi) => ({
+    part,
+    key: pi,
+    words: part.text
       .trim()
       .split(/\s+/)
-      .map((w, wi) => ({ w, accent: !!part.accent, key: `${pi}-${wi}`, i: wordIndex++ }))
-  );
+      .map((w, wi) => ({ w, accent: !!part.accent, key: `${pi}-${wi}`, i: wordIndex++ })),
+  }));
 
   const play = trigger === "load" ? { animate: "shown" } : { whileInView: "shown", viewport: { once: true, margin: "0px 0px -12% 0px" } };
 
   return (
     <Comp className={`split-heading ${className ?? ""}`.trim()} aria-label={label} initial="hidden" {...play}>
-      {words.map(({ w, accent, key, i }) => (
+      {groups.map(({ part, key: groupKey, words }) => {
+        const rendered = words.map(({ w, accent, key, i }) => (
         <Fragment key={key}>
         <span className="split-word" aria-hidden="true">
           <motion.span
@@ -73,7 +79,19 @@ export default function SplitHeading({
           </motion.span>
         </span>{" "}
         </Fragment>
-      ))}
+        ));
+        // The words themselves are aria-hidden (the heading reads as one
+        // sentence), so the link carries its own accessible name.
+        return part.to ? (
+          <Fragment key={groupKey}>
+            <Link to={part.to} className="split-link" aria-label={part.text.trim()}>
+              {rendered}
+            </Link>{" "}
+          </Fragment>
+        ) : (
+          <Fragment key={groupKey}>{rendered}</Fragment>
+        );
+      })}
       {children}
     </Comp>
   );
