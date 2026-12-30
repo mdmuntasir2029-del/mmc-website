@@ -1393,7 +1393,21 @@ drop policy if exists "mock_olympiad_submissions_admin_all" on mock_olympiad_sub
 create policy "mock_olympiad_submissions_admin_all" on mock_olympiad_submissions
   for all using ((select has_admin_section('mock_olympiad'))) with check ((select has_admin_section('mock_olympiad')));
 
--- Short, readable access codes (e.g. OLY-7K2Q9F) — same approach as
+-- Server clock, for clients to sync their own "now" against instead of
+-- trusting the visitor's device clock — a wrong or deliberately-changed
+-- device clock must not change whether the exam looks open or closed.
+create or replace function get_server_time() returns timestamptz
+language sql stable
+as $$
+  select now();
+$$;
+
+grant execute on function get_server_time() to anon, authenticated;
+
+-- Random, high-entropy access codes (e.g. OLY-7K2Q9F1A3B) — 14
+-- characters total ("OLY-" plus 10 hex characters, comfortably over the
+-- 12-character minimum), so they can't practically be brute-forced even
+-- without the guess-rate-limit below. Same approach as
 -- generate_ticket_code() above, just a different prefix/table.
 create or replace function generate_olympiad_code() returns text
 language plpgsql
@@ -1404,7 +1418,7 @@ declare
   tries integer := 0;
 begin
   loop
-    candidate := 'OLY-' || upper(substr(encode(gen_random_bytes(4), 'hex'), 1, 6));
+    candidate := 'OLY-' || upper(encode(gen_random_bytes(5), 'hex'));
     exit when not exists (select 1 from mock_olympiad_submissions where access_code = candidate);
     tries := tries + 1;
     if tries > 20 then
@@ -1412,6 +1426,88 @@ begin
     end if;
   end loop;
   return candidate;
+end;
+$$;
+
+-- Rate-limits repeated wrong access-code guesses, keyed by client IP (the
+-- only identity a public, un-authenticated visitor has). PostgREST sets
+-- the `request.headers` GUC per request; `x-forwarded-for`'s first entry
+-- is the original client. Falls back to a shared 'unknown' bucket when
+-- that header is missing (e.g. a direct SQL console call) rather than
+-- failing — a coarser limit is better than none.
+create table if not exists mock_olympiad_guess_attempts (
+  ip text primary key,
+  fail_count integer not null default 0,
+  window_started_at timestamptz not null default now(),
+  blocked_until timestamptz
+);
+
+-- No policies at all on purpose — nobody, including an admin, needs or
+-- gets direct access; only the security-definer guess-limiter functions
+-- below (which run as the table owner, bypassing RLS) touch this table.
+alter table mock_olympiad_guess_attempts enable row level security;
+
+create or replace function mock_olympiad_guess_client_ip() returns text
+language sql stable
+as $$
+  select coalesce(
+    nullif(trim(split_part(current_setting('request.headers', true)::json ->> 'x-forwarded-for', ',', 1)), ''),
+    'unknown'
+  );
+$$;
+
+-- Call before attempting an access-code lookup; raises if this client has
+-- been locked out. Call mock_olympiad_record_guess(found) right after,
+-- with whether the lookup actually matched a submission.
+create or replace function mock_olympiad_check_guess_allowed() returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  -- Named v_ip, not ip: a bare "ip" here would be ambiguous between this
+  -- variable and the table's own ip column, which Postgres rejects as an
+  -- error rather than guessing which one is meant.
+  v_ip text := mock_olympiad_guess_client_ip();
+  row_blocked_until timestamptz;
+begin
+  select blocked_until into row_blocked_until
+  from mock_olympiad_guess_attempts where mock_olympiad_guess_attempts.ip = v_ip;
+  if row_blocked_until is not null and row_blocked_until > now() then
+    raise exception 'Too many attempts with an invalid access code. Please try again in a few minutes.';
+  end if;
+end;
+$$;
+
+create or replace function mock_olympiad_record_guess(p_found boolean) returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_ip text := mock_olympiad_guess_client_ip();
+  row_fail_count integer;
+  row_window_started_at timestamptz;
+begin
+  if p_found then
+    -- A correct code clears this client's record entirely.
+    delete from mock_olympiad_guess_attempts where mock_olympiad_guess_attempts.ip = v_ip;
+    return;
+  end if;
+
+  select fail_count, window_started_at into row_fail_count, row_window_started_at
+  from mock_olympiad_guess_attempts where mock_olympiad_guess_attempts.ip = v_ip;
+
+  if row_fail_count is null or row_window_started_at < now() - interval '20 minutes' then
+    -- First failure, or the previous window is stale — start a fresh one.
+    insert into mock_olympiad_guess_attempts (ip, fail_count, window_started_at, blocked_until)
+    values (v_ip, 1, now(), null)
+    on conflict (ip) do update
+      set fail_count = 1, window_started_at = now(), blocked_until = null;
+  else
+    update mock_olympiad_guess_attempts
+    set fail_count = row_fail_count + 1,
+        blocked_until = case when row_fail_count + 1 >= 8 then now() + interval '15 minutes' else null end
+    where mock_olympiad_guess_attempts.ip = v_ip;
+  end if;
 end;
 $$;
 
@@ -1443,6 +1539,7 @@ declare
   row_id uuid;
   row_code text;
   row_updated timestamptz;
+  row_found boolean;
 begin
   select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
   if not found or not is_mock_olympiad_open(oly) then
@@ -1456,13 +1553,18 @@ begin
     returning mock_olympiad_submissions.id, mock_olympiad_submissions.updated_at
     into row_id, row_updated;
   else
+    perform mock_olympiad_check_guess_allowed();
     update mock_olympiad_submissions
     set particulars = coalesce(p_particulars, '{}'::jsonb),
         updated_at = now()
     where olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
     returning mock_olympiad_submissions.id, mock_olympiad_submissions.access_code, mock_olympiad_submissions.updated_at
     into row_id, row_code, row_updated;
-    if not found then
+    -- Capture FOUND into a local before calling another function below —
+    -- that call's own query would otherwise overwrite FOUND first.
+    row_found := found;
+    perform mock_olympiad_record_guess(row_found);
+    if not row_found then
       raise exception 'No submission found for that access code on this olympiad.';
     end if;
   end if;
@@ -1488,6 +1590,7 @@ as $$
 declare
   oly mock_olympiads%rowtype;
   row_updated timestamptz;
+  row_found boolean;
 begin
   select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
   if not found or not is_mock_olympiad_open(oly) then
@@ -1497,13 +1600,17 @@ begin
     raise exception 'Question % is out of range for this olympiad.', p_question_number;
   end if;
 
+  perform mock_olympiad_check_guess_allowed();
+
   update mock_olympiad_submissions
   set answers = jsonb_set(answers, array[p_question_number::text], to_jsonb(coalesce(p_answer_text, '')), true),
       updated_at = now()
   where olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
   returning mock_olympiad_submissions.updated_at into row_updated;
 
-  if not found then
+  row_found := found;
+  perform mock_olympiad_record_guess(row_found);
+  if not row_found then
     raise exception 'No submission found for that access code on this olympiad.';
   end if;
 
@@ -1517,15 +1624,27 @@ grant execute on function save_mock_olympiad_answer(uuid, text, integer, text) t
 -- so knowing an olympiad's id alone isn't enough to see anyone's
 -- submission. No time/open check (unlike the two writes above): a
 -- visitor can still view their saved answers after the window closes,
--- they just can't save new ones.
+-- they just can't save new ones. Still rate-limited the same way, since
+-- it's just as good a guessing oracle as the two writes above.
 create or replace function get_my_mock_olympiad_submission(p_olympiad_id uuid, p_access_code text)
 returns table (id uuid, particulars jsonb, answers jsonb, updated_at timestamptz)
-language sql security definer stable
+-- Not `stable`: it now records guess attempts (a write) as a side effect.
+language plpgsql security definer
 set search_path = public
 as $$
-  select s.id, s.particulars, s.answers, s.updated_at
-  from mock_olympiad_submissions s
-  where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code;
+declare
+  found_count integer;
+begin
+  perform mock_olympiad_check_guess_allowed();
+
+  return query
+    select s.id, s.particulars, s.answers, s.updated_at
+    from mock_olympiad_submissions s
+    where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code;
+
+  get diagnostics found_count = row_count;
+  perform mock_olympiad_record_guess(found_count > 0);
+end;
 $$;
 
 grant execute on function get_my_mock_olympiad_submission(uuid, text) to anon, authenticated;

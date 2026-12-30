@@ -4844,11 +4844,45 @@ tr:hover td {
   margin: 0;
 }
 
-.mock-olympiad-answer-saved {
+.mock-olympiad-answer-status {
   display: block;
   font-size: 0.78rem;
   color: rgba(243, 247, 239, 0.6);
   margin-top: 4px;
+}
+
+.mock-olympiad-answer-status--dirty {
+  color: #f0c56b;
+}
+
+.mock-olympiad-answer-status--error {
+  color: #ff8a7a;
+  font-weight: 600;
+}
+
+.mock-olympiad-answer-status--saved {
+  color: #8fd98a;
+}
+
+.mock-olympiad-open-pdf-btn {
+  margin-bottom: 14px;
+}
+
+/* A non-dismissible reminder once the window is 5 minutes or less from
+   closing — stays pinned at the top of the viewport so it's seen even
+   if the visitor has scrolled down into the answer form. */
+.olympiad-closing-soon-banner {
+  position: sticky;
+  top: calc(var(--navbar-h, 74px) + 10px);
+  z-index: 40;
+  margin: 16px 0;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 138, 122, 0.16);
+  border: 1px solid rgba(255, 138, 122, 0.4);
+  color: #ffdcd5;
+  font-weight: 600;
+  text-align: center;
 }
 
 @media (max-width: 900px) {

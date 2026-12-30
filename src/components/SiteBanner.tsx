@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import * as db from "../lib/db";
 import type { MockOlympiad } from "../lib/types";
 import { olympiadPhase } from "../lib/mockOlympiadStatus";
+import { useServerNow } from "../hooks/useServerNow";
 
 const OPEN_OLYMPIAD_MESSAGE = "The olympiad has started, click to participate";
 
@@ -11,7 +12,11 @@ export default function SiteBanner() {
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [olympiads, setOlympiads] = useState<MockOlympiad[]>([]);
-  const [, setTick] = useState(0);
+  // Re-derived every 15s, against the server's clock rather than the
+  // visitor's device clock, so the banner flips itself from the
+  // scheduled announcement to "the olympiad has started" the moment a
+  // category opens, without needing a page reload.
+  const now = useServerNow(15000);
 
   useEffect(() => {
     db.getSiteBanner()
@@ -29,14 +34,6 @@ export default function SiteBanner() {
       .catch(() => {});
   }, []);
 
-  // Re-derive phase every 15s so the banner flips itself from the
-  // scheduled announcement to "the olympiad has started" the moment a
-  // category opens, without needing a page reload.
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 15000);
-    return () => clearInterval(id);
-  }, []);
-
   // Lets global.css push the navbar (and every sticky/viewport-height
   // calc that reads --navbar-h) down by exactly the banner's height
   // only while it's actually showing — see the "Site banner" section
@@ -48,7 +45,7 @@ export default function SiteBanner() {
 
   if (!enabled) return null;
 
-  const anyOpen = olympiads.some((o) => olympiadPhase(o) === "open");
+  const anyOpen = olympiads.some((o) => olympiadPhase(o, now) === "open");
   const displayMessage = anyOpen ? OPEN_OLYMPIAD_MESSAGE : message;
   const displayLink = anyOpen ? "/mock-olympiad" : linkUrl;
 

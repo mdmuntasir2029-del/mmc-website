@@ -2,21 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as db from "../lib/db";
 import type { MockOlympiad } from "../lib/types";
-import { olympiadPhase } from "../lib/mockOlympiadStatus";
+import { olympiadPhase, formatDhakaTime } from "../lib/mockOlympiadStatus";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
-
-function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
+import { useServerNow } from "../hooks/useServerNow";
 
 function phaseBadge(olympiad: MockOlympiad, now: number): { label: string; className: string } {
-  const phase = olympiadPhase(olympiad);
+  const phase = olympiadPhase(olympiad, now);
   if (phase === "closed") return { label: "Closed", className: "event-pill--closed" };
   if (phase === "open") return { label: "Open now", className: "event-pill--open" };
   const diff = Math.max(0, new Date(olympiad.startsAt).getTime() - now);
@@ -29,7 +21,7 @@ export default function MockOlympiadLanding() {
   const { sections, loaded } = useSiteSections();
   const [olympiads, setOlympiads] = useState<MockOlympiad[]>([]);
   const [dataLoaded, setDataLoaded] = useState(false);
-  const now = useNow();
+  const now = useServerNow();
 
   useEffect(() => {
     db.getMockOlympiads()
@@ -67,7 +59,7 @@ export default function MockOlympiadLanding() {
                       <h3>{o.name}</h3>
                       <div className="fest-card-meta">
                         <span>{o.numQuestions} questions</span>
-                        <span>{new Date(o.startsAt).toLocaleString()}</span>
+                        <span>{formatDhakaTime(o.startsAt)}</span>
                         <span>{o.durationMinutes} min</span>
                       </div>
                     </div>

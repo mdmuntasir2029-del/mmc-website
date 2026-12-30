@@ -2120,6 +2120,15 @@ export async function bulkUpdateRegistrationStatus(
   if (error) throw error;
 }
 
+/** The server's current time, in ms since epoch — for clients to sync
+ *  their own "now" against instead of trusting the visitor's device
+ *  clock (see useServerNow()). */
+export async function getServerTimeMs(): Promise<number> {
+  const { data, error } = await supabase.rpc("get_server_time");
+  if (error) throw error;
+  return new Date(data as string).getTime();
+}
+
 // ---------- Mock Olympiad ----------
 // RLS shows admins every status (draft included) and shows everyone else
 // only published rows, so the SAME getMockOlympiads()/getMockOlympiadBySlug()

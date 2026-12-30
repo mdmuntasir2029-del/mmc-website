@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import * as db from "../lib/db";
 import type { MockOlympiad, MockOlympiadSubmission, CustomFieldValues } from "../lib/types";
-import { olympiadPhase } from "../lib/mockOlympiadStatus";
+import { olympiadPhase, formatDhakaTime } from "../lib/mockOlympiadStatus";
+import { useServerNow } from "../hooks/useServerNow";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
 
@@ -15,27 +16,36 @@ function describeError(err: unknown): string {
   return "Something went wrong. Please try again.";
 }
 
-function useTick(intervalMs = 1000) {
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-}
-
-function useCountdown(targetMs: number) {
-  useTick();
-  const diff = Math.max(0, targetMs - Date.now());
+function computeCountdown(now: number, targetMs: number) {
+  const diff = Math.max(0, targetMs - now);
   const hours = Math.floor(diff / 3600000);
   const minutes = Math.floor((diff % 3600000) / 60000);
   const seconds = Math.floor((diff % 60000) / 1000);
-  return { hours, minutes, seconds };
+  return { hours, minutes, seconds, diffMs: diff };
 }
+
+const AUTOSAVE_DEBOUNCE_MS = 1500;
+const RETRY_DELAYS_MS = [4000, 8000, 15000]; // then repeats at 15s
+const CLOSING_SOON_MS = 5 * 60_000;
+
+type AnswerStatus = "idle" | "dirty" | "saving" | "saved" | "error";
+
+interface AnswerFieldState {
+  status: AnswerStatus;
+  savedAt: string | null;
+  retryCount: number;
+}
+
+const EMPTY_ANSWER_STATE: AnswerFieldState = { status: "idle", savedAt: null, retryCount: 0 };
 
 export default function MockOlympiadExam() {
   const { slug, accessCode: accessCodeParam } = useParams<{ slug: string; accessCode?: string }>();
   const navigate = useNavigate();
   const { sections, loaded } = useSiteSections();
+  // Server-synced "now" — a visitor's device clock can be wrong or
+  // deliberately changed, and that must not change whether the exam
+  // looks open or closed.
+  const now = useServerNow();
 
   const [olympiad, setOlympiad] = useState<MockOlympiad | null>(null);
   const [dataLoaded, setDataLoaded] = useState(false);
@@ -50,13 +60,21 @@ export default function MockOlympiadExam() {
   const [particularsSavedAt, setParticularsSavedAt] = useState<string | null>(null);
 
   const [answerInputs, setAnswerInputs] = useState<Record<string, string>>({});
-  const [answerState, setAnswerState] = useState<Record<string, { saving: boolean; savedAt: string | null }>>({});
+  const [answerState, setAnswerState] = useState<Record<string, AnswerFieldState>>({});
 
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfError, setPdfError] = useState("");
   const [copied, setCopied] = useState(false);
 
-  useTick(1000);
+  // Always-fresh mirrors for use inside debounce/retry timers, which
+  // close over whichever render scheduled them — reading these refs
+  // instead of state avoids acting on a stale snapshot.
+  const answerInputsRef = useRef<Record<string, string>>({});
+  const submissionRef = useRef<MockOlympiadSubmission | null>(null);
+  const olympiadRef = useRef<MockOlympiad | null>(null);
+  const phaseRef = useRef<"not_started" | "open" | "closed">("not_started");
+  const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const retryTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   useEffect(() => {
     if (!slug) return;
@@ -66,14 +84,33 @@ export default function MockOlympiadExam() {
       .finally(() => setDataLoaded(true));
   }, [slug]);
 
-  const phase = olympiad ? olympiadPhase(olympiad) : "not_started";
+  const phase = olympiad ? olympiadPhase(olympiad, now) : "not_started";
   const closesAtMs = olympiad ? new Date(olympiad.startsAt).getTime() + olympiad.durationMinutes * 60_000 : 0;
-  // Called unconditionally (before any early return below) so hook order
-  // never changes between renders — it just targets "now" harmlessly
-  // while `olympiad` is still loading.
-  const countdown = useCountdown(
-    olympiad ? (phase === "not_started" ? new Date(olympiad.startsAt).getTime() : closesAtMs) : Date.now()
+  const countdown = computeCountdown(
+    now,
+    olympiad ? (phase === "not_started" ? new Date(olympiad.startsAt).getTime() : closesAtMs) : now
   );
+  const msToClose = closesAtMs - now;
+  const closingSoon = phase === "open" && msToClose > 0 && msToClose <= CLOSING_SOON_MS;
+
+  useEffect(() => {
+    olympiadRef.current = olympiad;
+  }, [olympiad]);
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+  useEffect(() => {
+    submissionRef.current = submission;
+  }, [submission]);
+
+  // Clear every pending timer on unmount (navigating away mid-exam
+  // shouldn't leave a save or retry firing against an unmounted page).
+  useEffect(() => {
+    return () => {
+      Object.values(debounceTimers.current).forEach(clearTimeout);
+      Object.values(retryTimers.current).forEach(clearTimeout);
+    };
+  }, []);
 
   // Load an existing submission whenever the URL names one.
   useEffect(() => {
@@ -88,6 +125,7 @@ export default function MockOlympiadExam() {
         setSubmission(sub);
         setParticulars(sub.particulars);
         setAnswerInputs(sub.answers);
+        answerInputsRef.current = sub.answers;
       })
       .catch((err) => setResumeError(describeError(err)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,22 +192,85 @@ export default function MockOlympiadExam() {
     }
   }
 
-  async function handleSaveAnswer(questionNumber: number) {
-    if (!olympiad || !submission) return;
+  function clearRetry(key: string) {
+    if (retryTimers.current[key]) {
+      clearTimeout(retryTimers.current[key]);
+      delete retryTimers.current[key];
+    }
+  }
+
+  function scheduleRetry(questionNumber: number, key: string, attempt: number) {
+    clearRetry(key);
+    const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)];
+    retryTimers.current[key] = setTimeout(() => {
+      if (phaseRef.current === "open") handleSaveAnswer(questionNumber, attempt + 1);
+    }, delay);
+  }
+
+  async function handleSaveAnswer(questionNumber: number, attempt = 0) {
+    const oly = olympiadRef.current;
+    const sub = submissionRef.current;
+    if (!oly || !sub) return;
     const key = String(questionNumber);
-    setAnswerState((s) => ({ ...s, [key]: { saving: true, savedAt: s[key]?.savedAt ?? null } }));
+    if (debounceTimers.current[key]) {
+      clearTimeout(debounceTimers.current[key]);
+      delete debounceTimers.current[key];
+    }
+    clearRetry(key);
+    setAnswerState((s) => ({
+      ...s,
+      [key]: { ...(s[key] ?? EMPTY_ANSWER_STATE), status: "saving" },
+    }));
     try {
       const updatedAt = await db.saveMockOlympiadAnswer(
-        olympiad.id,
-        submission.accessCode,
+        oly.id,
+        sub.accessCode,
         questionNumber,
-        answerInputs[key] ?? ""
+        answerInputsRef.current[key] ?? ""
       );
-      setAnswerState((s) => ({ ...s, [key]: { saving: false, savedAt: updatedAt } }));
+      setAnswerState((s) => ({ ...s, [key]: { status: "saved", savedAt: updatedAt, retryCount: 0 } }));
     } catch (err) {
-      setAnswerState((s) => ({ ...s, [key]: { saving: false, savedAt: s[key]?.savedAt ?? null } }));
-      setParticularsError(describeError(err));
+      setAnswerState((s) => ({
+        ...s,
+        [key]: { status: "error", savedAt: s[key]?.savedAt ?? null, retryCount: attempt + 1 },
+      }));
+      // Keep retrying in the background, as long as the window is still
+      // open — losing a typed answer to a flaky connection is worse than
+      // a few quiet background retries. The error message itself is
+      // shown inline next to the box, not thrown up as a page error.
+      void describeError(err);
+      if (phaseRef.current === "open") scheduleRetry(questionNumber, key, attempt);
     }
+  }
+
+  function handleAnswerChange(questionNumber: number, value: string) {
+    const key = String(questionNumber);
+    answerInputsRef.current = { ...answerInputsRef.current, [key]: value };
+    setAnswerInputs(answerInputsRef.current);
+    setAnswerState((s) => ({ ...s, [key]: { ...(s[key] ?? EMPTY_ANSWER_STATE), status: "dirty" } }));
+
+    if (debounceTimers.current[key]) clearTimeout(debounceTimers.current[key]);
+    debounceTimers.current[key] = setTimeout(() => {
+      delete debounceTimers.current[key];
+      handleSaveAnswer(questionNumber);
+    }, AUTOSAVE_DEBOUNCE_MS);
+  }
+
+  function handleAnswerBlur(questionNumber: number) {
+    const key = String(questionNumber);
+    // A pending debounce timer is this box's own signal that it has an
+    // edit not yet sent — flush it immediately instead of waiting out
+    // the rest of the pause.
+    if (debounceTimers.current[key]) {
+      clearTimeout(debounceTimers.current[key]);
+      delete debounceTimers.current[key];
+      handleSaveAnswer(questionNumber);
+    }
+  }
+
+  function handleRetryNow(questionNumber: number) {
+    clearRetry(String(questionNumber));
+    handleSaveAnswer(questionNumber);
   }
 
   async function copyCode() {
@@ -181,6 +282,11 @@ export default function MockOlympiadExam() {
     } catch {
       // Clipboard API unavailable — the code is still shown on screen.
     }
+  }
+
+  function openQuestionPaper() {
+    if (!pdfUrl) return;
+    window.open(`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`, "_blank", "noopener,noreferrer");
   }
 
   if (loaded && !sections.mock_olympiad) {
@@ -217,11 +323,18 @@ export default function MockOlympiadExam() {
             <p>{olympiad.numQuestions} questions &middot; {olympiad.durationMinutes} minutes once started</p>
           </div>
 
+          {closingSoon && submission && (
+            <div className="olympiad-closing-soon-banner" role="status">
+              Only {String(countdown.minutes).padStart(2, "0")}:{String(countdown.seconds).padStart(2, "0")} left
+              &mdash; make sure every answer below shows &ldquo;Saved&rdquo;, not &ldquo;Unsaved&rdquo;.
+            </div>
+          )}
+
           {phase === "not_started" && (
             <div className="olympiad-lock-panel">
               <p className="empty-state">
                 This category isn't open yet. It unlocks automatically at{" "}
-                {new Date(olympiad.startsAt).toLocaleString()}.
+                {formatDhakaTime(olympiad.startsAt)}.
               </p>
               <div className="event-countdown">
                 Starts in {countdown.hours}h {countdown.minutes}m {countdown.seconds}s
@@ -235,7 +348,7 @@ export default function MockOlympiadExam() {
               <form onSubmit={handleResume} className="olympiad-resume-form">
                 <input
                   type="text"
-                  placeholder="Access code, e.g. OLY-7K2Q9F"
+                  placeholder="Access code, e.g. OLY-7K2Q9F1A3B"
                   value={resumeCodeInput}
                   onChange={(e) => setResumeCodeInput(e.target.value)}
                 />
@@ -267,7 +380,7 @@ export default function MockOlympiadExam() {
                 <form onSubmit={handleResume} className="olympiad-resume-form">
                   <input
                     type="text"
-                    placeholder="Access code, e.g. OLY-7K2Q9F"
+                    placeholder="Access code, e.g. OLY-7K2Q9F1A3B"
                     value={resumeCodeInput}
                     onChange={(e) => setResumeCodeInput(e.target.value)}
                   />
@@ -339,7 +452,17 @@ export default function MockOlympiadExam() {
               </div>
 
               <div className="mock-olympiad-grid">
-                <div className="mock-olympiad-pdf-wrap">
+                <div className="mock-olympiad-pdf-col">
+                  {phase === "open" && pdfUrl && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm mock-olympiad-open-pdf-btn"
+                      onClick={openQuestionPaper}
+                    >
+                      Open question paper in a new tab
+                    </button>
+                  )}
+                  <div className="mock-olympiad-pdf-wrap">
                   {phase === "closed" ? (
                     <p className="empty-state">The question paper is no longer available — the window has closed.</p>
                   ) : !olympiad.pdfPath ? (
@@ -361,6 +484,7 @@ export default function MockOlympiadExam() {
                   ) : (
                     <p className="empty-state">Loading the question paper...</p>
                   )}
+                  </div>
                 </div>
 
                 <div className="event-register-panel">
@@ -410,7 +534,7 @@ export default function MockOlympiadExam() {
                   <h3>Answers</h3>
                   {Array.from({ length: olympiad.numQuestions }, (_, i) => i + 1).map((qNum) => {
                     const key = String(qNum);
-                    const state = answerState[key];
+                    const state = answerState[key] ?? EMPTY_ANSWER_STATE;
                     return (
                       <div className="mock-olympiad-answer-row" key={qNum}>
                         <label>Answer to question {qNum}</label>
@@ -421,20 +545,37 @@ export default function MockOlympiadExam() {
                             <input
                               type="text"
                               value={answerInputs[key] ?? ""}
-                              onChange={(e) => setAnswerInputs({ ...answerInputs, [key]: e.target.value })}
+                              onChange={(e) => handleAnswerChange(qNum, e.target.value)}
+                              onBlur={() => handleAnswerBlur(qNum)}
                             />
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              disabled={state?.saving}
-                              onClick={() => handleSaveAnswer(qNum)}
-                            >
-                              {state?.saving ? "Saving..." : "Save"}
-                            </button>
+                            {state.status === "error" ? (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => handleRetryNow(qNum)}
+                              >
+                                Retry now
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                disabled={state.status === "saving"}
+                                onClick={() => handleSaveAnswer(qNum)}
+                              >
+                                {state.status === "saving" ? "Saving..." : "Save"}
+                              </button>
+                            )}
                           </div>
                         )}
-                        {state?.savedAt && !state.saving && (
-                          <span className="mock-olympiad-answer-saved">Saved at {new Date(state.savedAt).toLocaleTimeString()}</span>
+                        {phase === "open" && (
+                          <span className={`mock-olympiad-answer-status mock-olympiad-answer-status--${state.status}`}>
+                            {state.status === "saving" && "Saving…"}
+                            {state.status === "dirty" && "Unsaved changes"}
+                            {state.status === "saved" && state.savedAt && `Saved ${new Date(state.savedAt).toLocaleTimeString()}`}
+                            {state.status === "error" && `Couldn't save — retrying… (attempt ${state.retryCount})`}
+                            {state.status === "idle" && (answerInputs[key] ? `Saved ${submission.updatedAt ? new Date(submission.updatedAt).toLocaleTimeString() : ""}` : "")}
+                          </span>
                         )}
                       </div>
                     );
