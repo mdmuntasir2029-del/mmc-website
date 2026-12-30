@@ -39,6 +39,7 @@ export default function Articles() {
         <div className="section-heading">
           <h1>Research Articles</h1>
           <p>Write-ups and research from the club, published by the admin.</p>
+          <p>All articles are peer-reviewed by club members before publication.</p>
         </div>
 
         {loading ? (
