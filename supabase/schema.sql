@@ -669,6 +669,10 @@ create table if not exists upcoming_competitions (
   created_at timestamptz not null default now()
 );
 
+-- Optional start time (Bangladesh time, UTC+6) for the home page
+-- countdown; null counts down to the start of event_date.
+alter table upcoming_competitions add column if not exists event_time time;
+
 -- "Past contest papers, solution keys" for the Competition Archive
 -- bento — a question paper and (optionally) its solution key, kept as
 -- two separate downloadable files rather than folded into the generic
