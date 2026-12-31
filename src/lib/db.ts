@@ -2356,22 +2356,34 @@ export async function deleteMockOlympiad(id: string): Promise<void> {
  *  that kept working after the close (C2 in the dry-run plan). It is
  *  also never longer than the exam itself, even if the server clock
  *  can't be reached and the device clock is wildly off. */
-export async function getMockOlympiadPdfUrl(
-  path: string,
-  startsAt: string,
-  durationMinutes: number
+/** A signed link to the question paper, from the mock-olympiad-paper
+ *  Edge Function: given only to a started exam, on the device holding it,
+ *  and expiring at the close (the server works out both). The paper's
+ *  storage folder has no public read rule, so there's no other way in. */
+export async function getMockOlympiadPaperUrl(
+  olympiadId: string,
+  accessCode: string,
+  deviceId: string
 ): Promise<string> {
-  const closesAtMs = new Date(startsAt).getTime() + durationMinutes * 60_000;
-  const nowMs = await getServerTimeMs().catch(() => Date.now());
-  const expiresIn = Math.min(
-    durationMinutes * 60,
-    Math.max(1, Math.floor((closesAtMs - nowMs) / 1000))
-  );
-  const { data, error } = await supabase.storage
-    .from(FILES_BUCKET)
-    .createSignedUrl(path, expiresIn);
-  if (error || !data) throw error ?? new Error("Could not create signed URL");
-  return data.signedUrl;
+  const { data, error } = await supabase.functions.invoke("mock-olympiad-paper", {
+    body: { olympiadId, accessCode, deviceId },
+  });
+  if (error) {
+    let message = "Could not load the question paper. Please reload the page.";
+    let hint = "";
+    const context = (error as { context?: Response }).context;
+    if (context && typeof context.json === "function") {
+      try {
+        const body = await context.json();
+        if (typeof body?.error === "string") message = body.error;
+        if (typeof body?.hint === "string") hint = body.hint;
+      } catch {
+        // Not JSON: keep the general message.
+      }
+    }
+    throw Object.assign(new Error(message), { hint });
+  }
+  return (data as { url: string }).url;
 }
 
 /** The "start" / "update particulars" action — no access code creates a
@@ -2380,12 +2392,16 @@ export async function getMockOlympiadPdfUrl(
 export async function saveMockOlympiadParticulars(
   olympiadId: string,
   accessCode: string | null,
-  particulars: CustomFieldValues
+  particulars: CustomFieldValues,
+  deviceId: string,
+  switchFromCode: string | null = null
 ): Promise<{ id: string; accessCode: string; updatedAt: string }> {
   const { data: rows, error } = await supabase.rpc("save_mock_olympiad_particulars", {
     p_olympiad_id: olympiadId,
     p_access_code: accessCode,
     p_particulars: particulars,
+    p_device_id: deviceId,
+    p_switch_from_code: switchFromCode,
   });
   if (error) throw error;
   const row = (rows as { id: string; access_code: string; updated_at: string }[])[0];
@@ -2398,16 +2414,38 @@ export async function saveMockOlympiadAnswer(
   olympiadId: string,
   accessCode: string,
   questionNumber: number,
-  answerText: string
+  answerText: string,
+  deviceId: string
 ): Promise<string> {
   const { data: rows, error } = await supabase.rpc("save_mock_olympiad_answer", {
     p_olympiad_id: olympiadId,
     p_access_code: accessCode,
     p_question_number: questionNumber,
     p_answer_text: answerText,
+    p_device_id: deviceId,
   });
   if (error) throw error;
   return (rows as { updated_at: string }[])[0].updated_at;
+}
+
+/** One device at a time: claims the exam for this device. "busy" means
+ *  another device has it open; force moves it here anyway, and the other
+ *  device's next save or check-in finds it has moved. "closed" means the
+ *  window isn't open. */
+export async function claimMockOlympiadDevice(
+  olympiadId: string,
+  accessCode: string,
+  deviceId: string,
+  force: boolean
+): Promise<"ok" | "busy" | "closed"> {
+  const { data, error } = await supabase.rpc("claim_mock_olympiad_device", {
+    p_olympiad_id: olympiadId,
+    p_access_code: accessCode,
+    p_device_id: deviceId,
+    p_force: force,
+  });
+  if (error) throw error;
+  return data as "ok" | "busy" | "closed";
 }
 
 /** The "resume" lookup — null if the code doesn't match a submission for

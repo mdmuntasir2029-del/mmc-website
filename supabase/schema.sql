@@ -1590,71 +1590,188 @@ begin
 end;
 $$;
 
+-- Which device currently holds each exam (C10 in the dry-run plan): an
+-- exam is open on one device at a time. Pages check in every 15 seconds;
+-- a device that hasn't checked in for 45 seconds no longer counts as
+-- having the exam open, so a closed tab never blocks anyone.
+alter table mock_olympiad_submissions add column if not exists active_device text;
+alter table mock_olympiad_submissions add column if not exists device_seen_at timestamptz;
+
+create or replace function mock_olympiad_device_fresh(seen timestamptz) returns boolean
+language sql stable
+as $$
+  select seen is not null and seen > now() - interval '45 seconds';
+$$;
+
+-- Server-side check of the particulars (C5): every required field filled
+-- in, dropdown answers one of the listed options, nothing over 200
+-- characters. Returns the cleaned values (trimmed, only this category's
+-- own fields), so a script can't create a blank submission or store
+-- extra keys. The page checks the same things first, for a friendlier
+-- message.
+create or replace function mock_olympiad_clean_particulars(oly mock_olympiads, p_particulars jsonb)
+returns jsonb
+language plpgsql stable
+set search_path = public
+as $$
+declare
+  f jsonb;
+  v text;
+  result jsonb := '{}'::jsonb;
+begin
+  for f in select * from jsonb_array_elements(coalesce(oly.fields, '[]'::jsonb)) loop
+    v := trim(coalesce(p_particulars ->> (f ->> 'key'), ''));
+    if v = '' then
+      if coalesce((f ->> 'required')::boolean, false) then
+        raise exception '"%" is required.', f ->> 'label';
+      end if;
+      continue;
+    end if;
+    if length(v) > 200 then
+      raise exception '"%" is too long (200 characters at most).', f ->> 'label';
+    end if;
+    if f ->> 'type' = 'select' and jsonb_typeof(f -> 'options') = 'array' and not ((f -> 'options') ? v) then
+      raise exception 'Choose one of the listed options for "%".', f ->> 'label';
+    end if;
+    result := result || jsonb_build_object(f ->> 'key', v);
+  end loop;
+  return result;
+end;
+$$;
+
+-- One category per student (C12): a submission, in another published
+-- category whose window overlaps this one, by the same student, matched
+-- on each category's own "Must be unique" field (e.g. Student Code).
+create or replace function mock_olympiad_other_category_submission(
+  oly mock_olympiads,
+  p_unique_value text
+) returns table (submission_id uuid, access_code text, olympiad_name text, olympiad_slug text)
+language sql stable
+set search_path = public
+as $$
+  select s.id, s.access_code, o.name, o.slug
+  from mock_olympiads o
+  join mock_olympiad_submissions s on s.olympiad_id = o.id
+  where o.id <> oly.id
+    and o.status = 'published'
+    and o.starts_at < oly.starts_at + make_interval(mins => oly.duration_minutes)
+    and oly.starts_at < o.starts_at + make_interval(mins => o.duration_minutes)
+    and mock_olympiad_unique_field(o) is not null
+    and trim(lower(s.particulars ->> (mock_olympiad_unique_field(o) ->> 'key'))) = p_unique_value
+  limit 1;
+$$;
+
 -- The "start" / "update particulars" action. No access code → creates a
 -- new submission and returns a freshly generated one. An access code →
 -- updates that existing submission's particulars (raises if it doesn't
 -- match one for this olympiad). Only ever touches `particulars`, never
 -- `answers` — see save_mock_olympiad_answer() below for that.
+--
+-- p_device_id: the browser's device id; a new submission is held by the
+-- device that started it, and only the holding device can update it
+-- (C10). p_switch_from_code: to switch category (C12), the access code
+-- of the student's submission in the other category, which is deleted.
+drop function if exists save_mock_olympiad_particulars(uuid, text, jsonb);
 create or replace function save_mock_olympiad_particulars(
   p_olympiad_id uuid,
   p_access_code text default null,
-  p_particulars jsonb default '{}'::jsonb
+  p_particulars jsonb default '{}'::jsonb,
+  p_device_id text default null,
+  p_switch_from_code text default null
 ) returns table (id uuid, access_code text, updated_at timestamptz)
 language plpgsql security definer
 set search_path = public
 as $$
 declare
   oly mock_olympiads%rowtype;
+  v_particulars jsonb;
+  v_existing boolean := p_access_code is not null and p_access_code <> '';
+  v_active text;
+  uniq_field jsonb;
+  uniq_value text;
+  other record;
   row_id uuid;
   row_code text;
   row_updated timestamptz;
-  row_found boolean;
 begin
   select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
   if not found or not is_mock_olympiad_open(oly) then
     raise exception 'This olympiad is not currently open.';
   end if;
 
-  perform mock_olympiad_check_unique_field(oly, coalesce(p_particulars, '{}'::jsonb), p_access_code);
-
-  if p_access_code is null or p_access_code = '' then
-    row_code := generate_olympiad_code();
-    insert into mock_olympiad_submissions (olympiad_id, access_code, particulars)
-    values (p_olympiad_id, row_code, coalesce(p_particulars, '{}'::jsonb))
-    returning mock_olympiad_submissions.id, mock_olympiad_submissions.updated_at
-    into row_id, row_updated;
-  else
-    update mock_olympiad_submissions
-    set particulars = coalesce(p_particulars, '{}'::jsonb),
-        updated_at = now()
-    where olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
-    returning mock_olympiad_submissions.id, mock_olympiad_submissions.access_code, mock_olympiad_submissions.updated_at
-    into row_id, row_code, row_updated;
-    -- Capture FOUND into a local before calling another function below —
-    -- that call's own query would otherwise overwrite FOUND first.
-    row_found := found;
-    if not row_found then
+  if v_existing then
+    select s.active_device into v_active
+    from mock_olympiad_submissions s
+    where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code;
+    if not found then
       -- Wrong code only: refuse if blocked, otherwise count it.
       perform mock_olympiad_check_guess_allowed();
       perform mock_olympiad_record_guess(false);
       raise exception 'No submission found for that access code on this olympiad.';
     end if;
+    if v_active is not null and v_active is distinct from p_device_id then
+      raise exception 'This exam is now open on another device.' using hint = 'moved';
+    end if;
+  end if;
+
+  v_particulars := mock_olympiad_clean_particulars(oly, coalesce(p_particulars, '{}'::jsonb));
+  perform mock_olympiad_check_unique_field(oly, v_particulars, p_access_code);
+
+  uniq_field := mock_olympiad_unique_field(oly);
+  uniq_value := trim(lower(coalesce(v_particulars ->> (uniq_field ->> 'key'), '')));
+  if uniq_field is not null and uniq_value <> '' then
+    select * into other from mock_olympiad_other_category_submission(oly, uniq_value);
+    if found then
+      if v_existing then
+        raise exception 'This % is already used in the % exam.', uniq_field ->> 'label', other.olympiad_name;
+      elsif p_switch_from_code is null or p_switch_from_code = '' then
+        raise exception 'You have already started the % exam. Each student can sit only one category.', other.olympiad_name
+          using hint = 'other_category:' || other.olympiad_slug || ':' || other.olympiad_name;
+      elsif upper(trim(p_switch_from_code)) <> other.access_code then
+        perform mock_olympiad_check_guess_allowed();
+        perform mock_olympiad_record_guess(false);
+        raise exception 'That access code doesn''t match your % exam, so it wasn''t switched.', other.olympiad_name
+          using hint = 'other_category:' || other.olympiad_slug || ':' || other.olympiad_name;
+      else
+        delete from mock_olympiad_submissions where mock_olympiad_submissions.id = other.submission_id;
+      end if;
+    end if;
+  end if;
+
+  if not v_existing then
+    row_code := generate_olympiad_code();
+    insert into mock_olympiad_submissions (olympiad_id, access_code, particulars, active_device, device_seen_at)
+    values (p_olympiad_id, row_code, v_particulars, nullif(p_device_id, ''), case when coalesce(p_device_id, '') <> '' then now() end)
+    returning mock_olympiad_submissions.id, mock_olympiad_submissions.updated_at
+    into row_id, row_updated;
+  else
+    update mock_olympiad_submissions
+    set particulars = v_particulars,
+        updated_at = now(),
+        active_device = coalesce(mock_olympiad_submissions.active_device, nullif(p_device_id, '')),
+        device_seen_at = now()
+    where mock_olympiad_submissions.olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
+    returning mock_olympiad_submissions.id, mock_olympiad_submissions.access_code, mock_olympiad_submissions.updated_at
+    into row_id, row_code, row_updated;
   end if;
 
   return query select row_id, row_code, row_updated;
 end;
 $$;
 
-grant execute on function save_mock_olympiad_particulars(uuid, text, jsonb) to anon, authenticated;
+grant execute on function save_mock_olympiad_particulars(uuid, text, jsonb, text, text) to anon, authenticated;
 
 -- The per-answer-box "Save" button. Replaces just that one question's
 -- saved answer — a plain overwrite, which from the caller's side is
--- exactly "the old answer is deleted and the new one saved".
+-- exactly "the old answer is deleted and the new one saved". Only the
+-- device holding the exam can save (C10); see claim_mock_olympiad_device().
+drop function if exists save_mock_olympiad_answer(uuid, text, integer, text);
 create or replace function save_mock_olympiad_answer(
   p_olympiad_id uuid,
   p_access_code text,
   p_question_number integer,
-  p_answer_text text
+  p_answer_text text,
+  p_device_id text default null
 ) returns table (updated_at timestamptz)
 language plpgsql security definer
 set search_path = public
@@ -1662,7 +1779,7 @@ as $$
 declare
   oly mock_olympiads%rowtype;
   row_updated timestamptz;
-  row_found boolean;
+  v_active text;
   v_answer text;
 begin
   select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
@@ -1681,25 +1798,88 @@ begin
     raise exception 'Answers must be a whole number, like 42.';
   end if;
 
-  update mock_olympiad_submissions
-  set answers = jsonb_set(answers, array[p_question_number::text], to_jsonb(v_answer), true),
-      updated_at = now()
-  where olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
-  returning mock_olympiad_submissions.updated_at into row_updated;
-
-  row_found := found;
-  if not row_found then
+  select s.active_device into v_active
+  from mock_olympiad_submissions s
+  where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code;
+  if not found then
     -- Wrong code only: refuse if blocked, otherwise count it.
     perform mock_olympiad_check_guess_allowed();
     perform mock_olympiad_record_guess(false);
     raise exception 'No submission found for that access code on this olympiad.';
   end if;
+  if v_active is not null and v_active is distinct from p_device_id then
+    raise exception 'This exam is now open on another device.' using hint = 'moved';
+  end if;
+
+  update mock_olympiad_submissions
+  set answers = jsonb_set(answers, array[p_question_number::text], to_jsonb(v_answer), true),
+      updated_at = now(),
+      active_device = coalesce(mock_olympiad_submissions.active_device, nullif(p_device_id, '')),
+      device_seen_at = now()
+  where mock_olympiad_submissions.olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
+  returning mock_olympiad_submissions.updated_at into row_updated;
 
   return query select row_updated;
 end;
 $$;
 
-grant execute on function save_mock_olympiad_answer(uuid, text, integer, text) to anon, authenticated;
+grant execute on function save_mock_olympiad_answer(uuid, text, integer, text, text) to anon, authenticated;
+
+-- One device at a time (C10). A page calls this when it opens an exam
+-- and then every 15 seconds while it has it.
+--   'ok'     this device now holds the exam (or still does)
+--   'busy'   another device has it open (checked in within 45 seconds);
+--            with p_force the exam moves here anyway, and the other
+--            device's next save or check-in finds it has moved
+--   'closed' the window isn't open, so there is nothing to hold
+create or replace function claim_mock_olympiad_device(
+  p_olympiad_id uuid,
+  p_access_code text,
+  p_device_id text,
+  p_force boolean default false
+) returns text
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  oly mock_olympiads%rowtype;
+  v_id uuid;
+  v_active text;
+  v_seen timestamptz;
+begin
+  if coalesce(p_device_id, '') = '' then
+    raise exception 'Missing device id.';
+  end if;
+  select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
+  if not found then
+    raise exception 'This olympiad is not currently open.';
+  end if;
+
+  select s.id, s.active_device, s.device_seen_at into v_id, v_active, v_seen
+  from mock_olympiad_submissions s
+  where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code
+  for update;
+  if not found then
+    perform mock_olympiad_check_guess_allowed();
+    perform mock_olympiad_record_guess(false);
+    raise exception 'No submission found for that access code on this olympiad.';
+  end if;
+
+  if not is_mock_olympiad_open(oly) then
+    return 'closed';
+  end if;
+  if v_active is not null and v_active <> p_device_id and mock_olympiad_device_fresh(v_seen) and not coalesce(p_force, false) then
+    return 'busy';
+  end if;
+
+  update mock_olympiad_submissions
+  set active_device = p_device_id, device_seen_at = now()
+  where id = v_id;
+  return 'ok';
+end;
+$$;
+
+grant execute on function claim_mock_olympiad_device(uuid, text, text, boolean) to anon, authenticated;
 
 -- The "resume" lookup — only returns a row if the access code matches,
 -- so knowing an olympiad's id alone isn't enough to see anyone's
@@ -1732,24 +1912,57 @@ $$;
 
 grant execute on function get_my_mock_olympiad_submission(uuid, text) to anon, authenticated;
 
--- Question papers live under "olympiad-papers/" in the existing private
--- mmc-files bucket. Public read is gated two-sided by the same open
--- window as the RPCs above — the paper is unreadable both before the
--- start and after the close, not just before the start. Admin
--- read/write/delete already works via the existing has_admin_section()
+-- Question papers live under "olympiad-papers/" in the private mmc-files
+-- bucket. Visitors have no read rule on that folder at all: the paper is
+-- only handed out as a signed link by the mock-olympiad-paper Edge
+-- Function, to a started exam, expiring at the close (C4 in the dry-run
+-- plan). Admins read/write/delete through the has_admin_section()
 -- storage policies (storage_object_section() maps this folder to
--- 'mock_olympiad' above), so no separate admin policy is needed here.
+-- 'mock_olympiad').
 drop policy if exists "mmc_files_public_read_olympiad_papers" on storage.objects;
-create policy "mmc_files_public_read_olympiad_papers" on storage.objects
-  for select to anon, authenticated
-  using (
-    bucket_id = 'mmc-files'
-    and (storage.foldername(name))[1] = 'olympiad-papers'
-    and exists (
-      select 1 from mock_olympiads o
-      where o.pdf_path = storage.objects.name and is_mock_olympiad_open(o)
-    )
-  );
+
+-- The question paper goes only to a started exam (C4 in the dry-run
+-- plan): the mock-olympiad-paper Edge Function calls this with the
+-- student's access code and device, and signs a link to the returned
+-- path only if it succeeds. The link expires at the close. Wrong codes
+-- count toward the guess limit like every other lookup.
+create or replace function get_mock_olympiad_paper_access(
+  p_olympiad_id uuid,
+  p_access_code text,
+  p_device_id text default null
+) returns table (pdf_path text, seconds_left integer)
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  oly mock_olympiads%rowtype;
+  v_active text;
+begin
+  select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
+  if not found or not is_mock_olympiad_open(oly) then
+    raise exception 'This olympiad is not currently open.';
+  end if;
+  select s.active_device into v_active
+  from mock_olympiad_submissions s
+  where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code;
+  if not found then
+    perform mock_olympiad_check_guess_allowed();
+    perform mock_olympiad_record_guess(false);
+    raise exception 'No submission found for that access code on this olympiad.';
+  end if;
+  if v_active is not null and v_active is distinct from p_device_id then
+    raise exception 'This exam is now open on another device.' using hint = 'moved';
+  end if;
+  if oly.pdf_path is null then
+    raise exception 'No question paper has been uploaded for this category yet.';
+  end if;
+  return query select
+    oly.pdf_path,
+    greatest(1, floor(extract(epoch from (oly.starts_at + make_interval(mins => oly.duration_minutes) - now())))::integer);
+end;
+$$;
+
+grant execute on function get_mock_olympiad_paper_access(uuid, text, text) to anon, authenticated;
 
 -- ========== Site banner ==========
 -- A single sitewide scrolling announcement strip, shown on every page
