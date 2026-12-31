@@ -4891,7 +4891,8 @@ tr:hover td {
   color: #f0c56b;
 }
 
-.mock-olympiad-answer-status--error {
+.mock-olympiad-answer-status--error,
+.mock-olympiad-answer-status--invalid {
   color: #ff8a7a;
   font-weight: 600;
 }

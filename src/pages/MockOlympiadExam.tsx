@@ -28,7 +28,33 @@ const AUTOSAVE_DEBOUNCE_MS = 1500;
 const RETRY_DELAYS_MS = [4000, 8000, 15000]; // then repeats at 15s
 const CLOSING_SOON_MS = 5 * 60_000;
 
-type AnswerStatus = "idle" | "dirty" | "saving" | "saved" | "error";
+type AnswerStatus = "idle" | "dirty" | "saving" | "saved" | "error" | "invalid";
+
+// Answers are numbers only: a whole number or a decimal, optionally
+// negative, or blank. The server enforces the same rule
+// (save_mock_olympiad_answer in schema.sql); this keeps the box from
+// taking anything else and holds back a half-typed number ("-", "3.").
+const COMPLETE_NUMBER = /^-?\d+(\.\d+)?$/;
+
+function isSavableAnswer(value: string): boolean {
+  const v = value.trim();
+  return v === "" || COMPLETE_NUMBER.test(v);
+}
+
+/** Drops anything that can't be part of a number: digits, one decimal
+ *  point and a leading minus sign survive. */
+function keepNumberCharacters(value: string): string {
+  let out = "";
+  let seenDot = false;
+  for (const ch of value) {
+    if (ch >= "0" && ch <= "9") out += ch;
+    else if (ch === "." && !seenDot) {
+      out += ch;
+      seenDot = true;
+    } else if (ch === "-" && out === "") out += ch;
+  }
+  return out;
+}
 
 interface AnswerFieldState {
   status: AnswerStatus;
@@ -253,6 +279,13 @@ export default function MockOlympiadExam() {
       delete debounceTimers.current[key];
     }
     clearRetry(key);
+    if (!isSavableAnswer(answerInputsRef.current[key] ?? "")) {
+      setAnswerState((s) => ({
+        ...s,
+        [key]: { ...(s[key] ?? EMPTY_ANSWER_STATE), status: "invalid" },
+      }));
+      return;
+    }
     setAnswerState((s) => ({
       ...s,
       [key]: { ...(s[key] ?? EMPTY_ANSWER_STATE), status: "saving" },
@@ -279,8 +312,9 @@ export default function MockOlympiadExam() {
     }
   }
 
-  function handleAnswerChange(questionNumber: number, value: string) {
+  function handleAnswerChange(questionNumber: number, rawValue: string) {
     const key = String(questionNumber);
+    const value = keepNumberCharacters(rawValue);
     answerInputsRef.current = { ...answerInputsRef.current, [key]: value };
     setAnswerInputs(answerInputsRef.current);
     setAnswerState((s) => ({ ...s, [key]: { ...(s[key] ?? EMPTY_ANSWER_STATE), status: "dirty" } }));
@@ -596,6 +630,9 @@ export default function MockOlympiadExam() {
                           <div style={{ display: "flex", gap: 8 }}>
                             <input
                               type="text"
+                              inputMode="decimal"
+                              placeholder="Numbers only"
+                              aria-label={`Answer to question ${qNum}, numbers only`}
                               value={answerInputs[key] ?? ""}
                               onChange={(e) => handleAnswerChange(qNum, e.target.value)}
                               onBlur={() => handleAnswerBlur(qNum)}
@@ -626,6 +663,7 @@ export default function MockOlympiadExam() {
                             {state.status === "dirty" && "Unsaved changes"}
                             {state.status === "saved" && state.savedAt && `Saved ${new Date(state.savedAt).toLocaleTimeString()}`}
                             {state.status === "error" && `Couldn't save — retrying… (attempt ${state.retryCount})`}
+                            {state.status === "invalid" && "Not saved: finish the number, like 42 or 3.5"}
                             {state.status === "idle" && (answerInputs[key] ? `Saved ${submission.updatedAt ? new Date(submission.updatedAt).toLocaleTimeString() : ""}` : "")}
                           </span>
                         )}

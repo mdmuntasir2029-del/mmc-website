@@ -2299,15 +2299,25 @@ export async function deleteMockOlympiad(id: string): Promise<void> {
  *  olympiad's submission window does, not after a fixed buffer — so an
  *  already-open PDF viewer can't keep showing the paper past the close
  *  just because its signed URL happened to outlive the window. The
- *  storage policy's own two-sided time check is the real enforcement;
- *  this just keeps the URL's own lifetime from being longer than that. */
+ *  storage policy's own two-sided time check decides whether a link can
+ *  be made at all; this keeps the link's lifetime from outlasting that.
+ *
+ *  The time left is measured on the SERVER's clock: measured on the
+ *  device's, a participant who set their clock back would get a link
+ *  that kept working after the close (C2 in the dry-run plan). It is
+ *  also never longer than the exam itself, even if the server clock
+ *  can't be reached and the device clock is wildly off. */
 export async function getMockOlympiadPdfUrl(
   path: string,
   startsAt: string,
   durationMinutes: number
 ): Promise<string> {
   const closesAtMs = new Date(startsAt).getTime() + durationMinutes * 60_000;
-  const expiresIn = Math.max(1, Math.floor((closesAtMs - Date.now()) / 1000));
+  const nowMs = await getServerTimeMs().catch(() => Date.now());
+  const expiresIn = Math.min(
+    durationMinutes * 60,
+    Math.max(1, Math.floor((closesAtMs - nowMs) / 1000))
+  );
   const { data, error } = await supabase.storage
     .from(FILES_BUCKET)
     .createSignedUrl(path, expiresIn);

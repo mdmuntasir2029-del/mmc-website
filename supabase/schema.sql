@@ -1460,9 +1460,16 @@ as $$
   );
 $$;
 
--- Call before attempting an access-code lookup; raises if this client has
--- been locked out. Call mock_olympiad_record_guess(found) right after,
--- with whether the lookup actually matched a submission.
+-- Order matters (C1 in the dry-run plan): every caller looks the code up
+-- FIRST. A correct code always goes through and never touches the count,
+-- so students with real codes can't be locked out by someone else on the
+-- same network (school Wi-Fi, a mobile carrier) guessing wrong. Only a
+-- wrong code then calls mock_olympiad_check_guess_allowed() (raises if
+-- this address is blocked) and mock_olympiad_record_guess(false).
+-- A correct code deliberately doesn't clear the count either: otherwise
+-- a guesser could reset it with their own valid code between guesses.
+--
+-- Raises if this client has been locked out.
 create or replace function mock_olympiad_check_guess_allowed() returns void
 language plpgsql
 set search_path = public
@@ -1613,7 +1620,6 @@ begin
     returning mock_olympiad_submissions.id, mock_olympiad_submissions.updated_at
     into row_id, row_updated;
   else
-    perform mock_olympiad_check_guess_allowed();
     update mock_olympiad_submissions
     set particulars = coalesce(p_particulars, '{}'::jsonb),
         updated_at = now()
@@ -1623,8 +1629,10 @@ begin
     -- Capture FOUND into a local before calling another function below —
     -- that call's own query would otherwise overwrite FOUND first.
     row_found := found;
-    perform mock_olympiad_record_guess(row_found);
     if not row_found then
+      -- Wrong code only: refuse if blocked, otherwise count it.
+      perform mock_olympiad_check_guess_allowed();
+      perform mock_olympiad_record_guess(false);
       raise exception 'No submission found for that access code on this olympiad.';
     end if;
   end if;
@@ -1651,6 +1659,7 @@ declare
   oly mock_olympiads%rowtype;
   row_updated timestamptz;
   row_found boolean;
+  v_answer text;
 begin
   select * into oly from mock_olympiads where mock_olympiads.id = p_olympiad_id;
   if not found or not is_mock_olympiad_open(oly) then
@@ -1659,18 +1668,26 @@ begin
   if p_question_number < 1 or p_question_number > oly.num_questions then
     raise exception 'Question % is out of range for this olympiad.', p_question_number;
   end if;
-
-  perform mock_olympiad_check_guess_allowed();
+  -- Answers are numbers only (or blank, to clear one): a whole number or
+  -- a decimal, optionally negative. Checked here, not just in the page,
+  -- so a script can't store text, which also keeps spreadsheet formulas
+  -- out of the admin's CSV export.
+  v_answer := trim(coalesce(p_answer_text, ''));
+  if v_answer <> '' and v_answer !~ '^-?[0-9]+(\.[0-9]+)?$' then
+    raise exception 'Answers must be a number, like 42 or 3.5.';
+  end if;
 
   update mock_olympiad_submissions
-  set answers = jsonb_set(answers, array[p_question_number::text], to_jsonb(coalesce(p_answer_text, '')), true),
+  set answers = jsonb_set(answers, array[p_question_number::text], to_jsonb(v_answer), true),
       updated_at = now()
   where olympiad_id = p_olympiad_id and mock_olympiad_submissions.access_code = p_access_code
   returning mock_olympiad_submissions.updated_at into row_updated;
 
   row_found := found;
-  perform mock_olympiad_record_guess(row_found);
   if not row_found then
+    -- Wrong code only: refuse if blocked, otherwise count it.
+    perform mock_olympiad_check_guess_allowed();
+    perform mock_olympiad_record_guess(false);
     raise exception 'No submission found for that access code on this olympiad.';
   end if;
 
@@ -1695,15 +1712,17 @@ as $$
 declare
   found_count integer;
 begin
-  perform mock_olympiad_check_guess_allowed();
-
   return query
     select s.id, s.particulars, s.answers, s.updated_at
     from mock_olympiad_submissions s
     where s.olympiad_id = p_olympiad_id and s.access_code = p_access_code;
 
   get diagnostics found_count = row_count;
-  perform mock_olympiad_record_guess(found_count > 0);
+  if found_count = 0 then
+    -- Wrong code only: refuse if blocked, otherwise count it.
+    perform mock_olympiad_check_guess_allowed();
+    perform mock_olympiad_record_guess(false);
+  end if;
 end;
 $$;
 

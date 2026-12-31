@@ -3,6 +3,16 @@ import { Link, useParams } from "react-router-dom";
 import * as db from "../../lib/db";
 import type { MockOlympiad, MockOlympiadSubmission } from "../../lib/types";
 
+// Spreadsheet apps run a cell that starts with = + - or @ as a formula,
+// so a participant could type one into a free-text particulars field
+// and have it run when the organiser opens the export (C8 in the
+// dry-run plan). Such cells get a leading apostrophe, which shows the
+// text as typed. Plain numbers like -7 are left alone.
+function neutraliseFormula(cell: string): string {
+  if (/^[=+\-@\t\r]/.test(cell) && !/^-?\d+(\.\d+)?$/.test(cell)) return "'" + cell;
+  return cell;
+}
+
 export default function AdminMockOlympiadSubmissions() {
   const { id } = useParams<{ id: string }>();
   const [olympiad, setOlympiad] = useState<MockOlympiad | null>(null);
@@ -39,7 +49,7 @@ export default function AdminMockOlympiadSubmissions() {
       new Date(s.updatedAt).toLocaleString(),
     ]);
     const csv = [header, ...rows]
-      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      .map((row) => row.map((cell) => `"${neutraliseFormula(String(cell)).replace(/"/g, '""')}"`).join(","))
       .join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
