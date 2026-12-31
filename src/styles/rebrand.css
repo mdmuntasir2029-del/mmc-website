@@ -45,6 +45,13 @@
   --navbar-h: 72px;
 }
 
+/* :root[data-brand] outranks global.css's html.has-site-banner, so without
+   this the banner's extra height was dropped and everything pinned below
+   the navbar (such as the exam timer) slid underneath it. */
+:root[data-brand].has-site-banner {
+  --navbar-h: calc(72px + var(--banner-h));
+}
+
 /* ---------- Ground ---------- */
 
 /* The digital rain stays (it is the club's signature) but recedes

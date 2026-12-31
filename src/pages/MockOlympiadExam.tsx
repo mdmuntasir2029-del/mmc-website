@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import * as db from "../lib/db";
 import type { MockOlympiad, MockOlympiadSubmission, CustomFieldValues } from "../lib/types";
-import { olympiadPhase, formatDhakaTime } from "../lib/mockOlympiadStatus";
+import { olympiadPhase, formatDhakaTime, formatDhakaClock } from "../lib/mockOlympiadStatus";
 import { useServerNow } from "../hooks/useServerNow";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
@@ -390,13 +390,32 @@ export default function MockOlympiadExam() {
 
           <div className="section-heading" style={{ textAlign: "left" }}>
             <h1>{olympiad.name}</h1>
-            <p>{olympiad.numQuestions} questions &middot; {olympiad.durationMinutes} minutes once started</p>
+            <p>
+              {olympiad.numQuestions} questions &middot; {olympiad.durationMinutes} minutes &middot; closes for
+              everyone at {formatDhakaTime(new Date(closesAtMs).toISOString())}
+            </p>
           </div>
 
-          {closingSoon && submission && (
-            <div className="olympiad-closing-soon-banner" role="status">
-              Only {String(countdown.minutes).padStart(2, "0")}:{String(countdown.seconds).padStart(2, "0")} left
-              &mdash; make sure every answer below shows &ldquo;Saved&rdquo;, not &ldquo;Unsaved&rdquo;.
+          {/* Pinned below the navbar while the window is open, so the time
+              left stays in view however far down the answers the student
+              has scrolled. Turns red for the last five minutes. */}
+          {phase === "open" && (
+            <div
+              className={`olympiad-exam-timer${closingSoon ? " olympiad-exam-timer--soon" : ""}`}
+              role="timer"
+              aria-label="Time left in the exam"
+            >
+              <span className="olympiad-exam-timer-label">Time left</span>
+              <span className="olympiad-exam-timer-clock">
+                {String(countdown.hours).padStart(2, "0")}:{String(countdown.minutes).padStart(2, "0")}:
+                {String(countdown.seconds).padStart(2, "0")}
+              </span>
+              <span className="olympiad-exam-timer-close">Closes at {formatDhakaClock(closesAtMs)} (Dhaka time)</span>
+              {closingSoon && submission && (
+                <span className="olympiad-exam-timer-warning" role="status">
+                  Make sure every answer below shows &ldquo;Saved&rdquo;, not &ldquo;Unsaved&rdquo;.
+                </span>
+              )}
             </div>
           )}
 
