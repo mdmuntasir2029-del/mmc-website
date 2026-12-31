@@ -14,6 +14,7 @@ import type {
 import { EVENT_CATEGORIES } from "../../lib/types";
 import FormattingTextarea from "../../components/FormattingTextarea";
 import { describeError } from "../../lib/errors";
+import { toLocalInput } from "../../lib/datetimeInput";
 
 /** Form-editing shape for one custom field row — options are kept as a
  *  raw comma-separated string while editing, and the stable `key` is
@@ -68,13 +69,6 @@ function toSlug(s: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
-}
-
-// <input type="datetime-local"> wants "YYYY-MM-DDTHH:mm", not a full ISO
-// string with seconds/timezone.
-function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  return iso.slice(0, 16);
 }
 
 // Rows with no label are treated as not-yet-finished and dropped silently

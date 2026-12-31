@@ -6,6 +6,7 @@ import type { MockOlympiad, FestStatus, CustomFieldDef, CustomFieldType } from "
 import FormattingTextarea from "../../components/FormattingTextarea";
 import { describeError, isDuplicateError } from "../../lib/errors";
 import { formatDhakaTime } from "../../lib/mockOlympiadStatus";
+import { toLocalInput } from "../../lib/datetimeInput";
 
 /** Form-editing shape for one particulars field row — mirrors the same
  *  pattern used for event custom fields in FestHubDashboard.tsx. */
@@ -33,13 +34,6 @@ const EMPTY_FORM = {
 
 function toSlug(s: string): string {
   return s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-}
-
-// <input type="datetime-local"> wants "YYYY-MM-DDTHH:mm", not a full ISO
-// string with seconds/timezone.
-function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  return iso.slice(0, 16);
 }
 
 function toFieldDefs(rows: FieldFormRow[]): CustomFieldDef[] {
