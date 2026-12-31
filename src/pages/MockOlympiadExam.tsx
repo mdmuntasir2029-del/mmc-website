@@ -72,6 +72,39 @@ function readStartedElsewhere(olympiadId: string): string | null {
   }
 }
 
+function forgetStarted(olympiadId: string): void {
+  try {
+    localStorage.removeItem(startedStorageKey(olympiadId));
+  } catch {
+    // Storage unavailable: nothing was remembered either.
+  }
+}
+
+/** A random id for this browser, kept in its storage. The server lets
+ *  only the device holding an exam save to it (one device at a time). */
+function getDeviceId(): string {
+  try {
+    let id = localStorage.getItem("mmc_device_id");
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem("mmc_device_id", id);
+    }
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+function errorHint(err: unknown): string {
+  if (typeof err === "object" && err !== null && "hint" in err && typeof err.hint === "string") return err.hint;
+  return "";
+}
+
+/** "held": this device has the exam. "busy": another device has it open.
+ *  "moved": it was moved to another device while open here. */
+type DeviceHold = "checking" | "held" | "busy" | "moved";
+const DEVICE_CHECK_IN_MS = 15_000;
+
 function rememberStarted(olympiadId: string, accessCode: string): void {
   try {
     localStorage.setItem(startedStorageKey(olympiadId), accessCode);
@@ -96,6 +129,21 @@ export default function MockOlympiadExam() {
   const [resumeError, setResumeError] = useState("");
   const [resumeCodeInput, setResumeCodeInput] = useState("");
   const [startedElsewhereCode, setStartedElsewhereCode] = useState<string | null>(null);
+
+  // One category per student: another category, running at the same
+  // time, that this browser has started; a switch the student chose; and
+  // a conflict the server found (started in another browser).
+  const [otherStarted, setOtherStarted] = useState<{ id: string; name: string; slug: string; code: string } | null>(null);
+  const [switchFrom, setSwitchFrom] = useState<{ id: string | null; name: string; code: string } | null>(null);
+  const [conflict, setConflict] = useState<{ name: string; slug: string } | null>(null);
+  const [switchCodeInput, setSwitchCodeInput] = useState("");
+
+  // One device at a time.
+  const [deviceId] = useState(getDeviceId);
+  const [deviceHold, setDeviceHoldState] = useState<DeviceHold>("checking");
+  const deviceHoldRef = useRef<DeviceHold>("checking");
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState("");
 
   const [agreedToInstructions, setAgreedToInstructions] = useState(false);
   const [particulars, setParticulars] = useState<CustomFieldValues>({});
@@ -133,6 +181,33 @@ export default function MockOlympiadExam() {
     setStartedElsewhereCode(readStartedElsewhere(olympiad.id));
   }, [olympiad]);
 
+  // Has this browser started another category that runs at the same time?
+  useEffect(() => {
+    if (!olympiad) return;
+    let cancelled = false;
+    const start = new Date(olympiad.startsAt).getTime();
+    const end = start + olympiad.durationMinutes * 60_000;
+    db.getMockOlympiads()
+      .then((all) => {
+        if (cancelled) return;
+        for (const o of all) {
+          if (o.id === olympiad.id || o.status !== "published") continue;
+          const s = new Date(o.startsAt).getTime();
+          const e = s + o.durationMinutes * 60_000;
+          const code = readStartedElsewhere(o.id);
+          if (code && s < end && start < e) {
+            setOtherStarted({ id: o.id, name: o.name, slug: o.slug, code });
+            return;
+          }
+        }
+        setOtherStarted(null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [olympiad]);
+
   const phase = olympiad ? olympiadPhase(olympiad, now) : "not_started";
   const closesAtMs = olympiad ? new Date(olympiad.startsAt).getTime() + olympiad.durationMinutes * 60_000 : 0;
   const countdown = computeCountdown(
@@ -165,6 +240,7 @@ export default function MockOlympiadExam() {
   useEffect(() => {
     if (!olympiad || !accessCodeParam) return;
     setResumeError("");
+    setDeviceHold("checking");
     db.getMyMockOlympiadSubmission(olympiad.id, accessCodeParam)
       .then((sub) => {
         if (!sub) {
@@ -182,26 +258,126 @@ export default function MockOlympiadExam() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [olympiad, accessCodeParam]);
 
-  // Fetch (and refresh) the signed PDF URL while open and loaded — and
-  // drop it the instant the phase isn't "open" any more, so the paper
-  // can't keep being shown client-side past the close.
+  // One device at a time: claim the exam when it opens on this page.
   useEffect(() => {
-    if (!olympiad || !submission || phase !== "open" || !olympiad.pdfPath) {
-      setPdfUrl(null);
-      return;
-    }
+    if (!olympiad || !submission || phase !== "open" || deviceHold !== "checking") return;
     let cancelled = false;
-    db.getMockOlympiadPdfUrl(olympiad.pdfPath, olympiad.startsAt, olympiad.durationMinutes)
-      .then((url) => {
-        if (!cancelled) setPdfUrl(url);
+    db.claimMockOlympiadDevice(olympiad.id, submission.accessCode, deviceId, false)
+      .then((result) => {
+        if (!cancelled) setDeviceHold(result === "busy" ? "busy" : "held");
       })
-      .catch((err) => {
-        if (!cancelled) setPdfError(describeError(err));
+      .catch(() => {
+        // Can't reach the server: carry on. Every save is still checked
+        // there, so a device that doesn't hold the exam can't save.
+        if (!cancelled) setDeviceHold("held");
       });
     return () => {
       cancelled = true;
     };
-  }, [olympiad, submission, phase]);
+  }, [olympiad, submission, phase, deviceHold, deviceId]);
+
+  // ...and check in every 15 seconds while holding it, to find out if it
+  // has been moved to another device.
+  useEffect(() => {
+    if (!olympiad || !submission || phase !== "open" || deviceHold !== "held") return;
+    const timer = setInterval(() => {
+      db.claimMockOlympiadDevice(olympiad.id, submission.accessCode, deviceId, false)
+        .then((result) => {
+          if (result === "busy") markMoved();
+        })
+        .catch(() => {});
+    }, DEVICE_CHECK_IN_MS);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [olympiad, submission, phase, deviceHold, deviceId]);
+
+  // At the close, show what the server actually saved (another device
+  // may have saved answers this one never saw).
+  useEffect(() => {
+    if (!olympiad || !submission || phase !== "closed") return;
+    db.getMyMockOlympiadSubmission(olympiad.id, submission.accessCode)
+      .then((sub) => {
+        if (!sub) return;
+        setParticulars(sub.particulars);
+        setAnswerInputs(sub.answers);
+        answerInputsRef.current = sub.answers;
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  function setDeviceHold(value: DeviceHold) {
+    deviceHoldRef.current = value;
+    setDeviceHoldState(value);
+  }
+
+  function markMoved() {
+    Object.values(debounceTimers.current).forEach(clearTimeout);
+    Object.values(retryTimers.current).forEach(clearTimeout);
+    debounceTimers.current = {};
+    retryTimers.current = {};
+    setDeviceHold("moved");
+  }
+
+  async function handleMoveHere() {
+    if (!olympiad || !submission) return;
+    setMoving(true);
+    setMoveError("");
+    try {
+      await db.claimMockOlympiadDevice(olympiad.id, submission.accessCode, deviceId, true);
+      const sub = await db.getMyMockOlympiadSubmission(olympiad.id, submission.accessCode);
+      if (sub) {
+        setSubmission(sub);
+        setParticulars(sub.particulars);
+        setAnswerInputs(sub.answers);
+        answerInputsRef.current = sub.answers;
+        setAnswerState({});
+      }
+      setDeviceHold("held");
+    } catch (err) {
+      setMoveError(describeError(err));
+    } finally {
+      setMoving(false);
+    }
+  }
+
+  function startSwitch(from: { id: string | null; name: string; code: string }) {
+    if (
+      !olympiad ||
+      !confirm(
+        `Switch to ${olympiad.name}? Your ${from.name} exam and all its answers will be deleted when you press Start. This can't be undone.`
+      )
+    ) {
+      return false;
+    }
+    setSwitchFrom(from);
+    return true;
+  }
+
+  // Fetch (and refresh) the signed PDF URL while open and loaded — and
+  // drop it the instant the phase isn't "open" any more, so the paper
+  // can't keep being shown client-side past the close.
+  useEffect(() => {
+    if (!olympiad || !submission || phase !== "open" || !olympiad.pdfPath || deviceHold !== "held") {
+      setPdfUrl(null);
+      return;
+    }
+    let cancelled = false;
+    setPdfError("");
+    db.getMockOlympiadPaperUrl(olympiad.id, submission.accessCode, deviceId)
+      .then((url) => {
+        if (!cancelled) setPdfUrl(url);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (errorHint(err) === "moved") markMoved();
+        else setPdfError(describeError(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [olympiad, submission, phase, deviceHold, deviceId]);
 
   function handleResume(e: FormEvent) {
     e.preventDefault();
@@ -210,8 +386,23 @@ export default function MockOlympiadExam() {
     navigate(`/mock-olympiad/${slug}/${code}`);
   }
 
-  async function handleStartOrSaveParticulars(e: FormEvent) {
+  function handleStartOrSaveParticulars(e: FormEvent) {
     e.preventDefault();
+    void saveParticulars(switchFrom?.code ?? null);
+  }
+
+  async function handleSwitchWithCode() {
+    if (!conflict) return;
+    const code = switchCodeInput.trim();
+    if (!code) {
+      setParticularsError(`Enter the access code of your ${conflict.name} exam to switch.`);
+      return;
+    }
+    if (!startSwitch({ id: null, name: conflict.name, code })) return;
+    await saveParticulars(code);
+  }
+
+  async function saveParticulars(switchFromCode: string | null) {
     setParticularsError("");
     if (!olympiad) return;
     if (!submission && olympiad.instructions.trim() && !agreedToInstructions) {
@@ -229,15 +420,30 @@ export default function MockOlympiadExam() {
       const result = await db.saveMockOlympiadParticulars(
         olympiad.id,
         submission?.accessCode ?? null,
-        particulars
+        particulars,
+        deviceId,
+        submission ? null : switchFromCode
       );
       setParticularsSavedAt(result.updatedAt);
       if (!submission) {
+        if (switchFrom?.id) forgetStarted(switchFrom.id);
+        setSwitchFrom(null);
+        setOtherStarted(null);
+        setConflict(null);
+        setDeviceHold("checking");
         setSubmission({ id: result.id, accessCode: result.accessCode, particulars, answers: {}, updatedAt: result.updatedAt });
         rememberStarted(olympiad.id, result.accessCode);
         navigate(`/mock-olympiad/${slug}/${result.accessCode}`, { replace: true });
       }
     } catch (err) {
+      const hint = errorHint(err);
+      if (hint === "moved") {
+        markMoved();
+      } else if (hint.startsWith("other_category:")) {
+        const [, otherSlug, ...nameParts] = hint.split(":");
+        setConflict({ slug: otherSlug, name: nameParts.join(":") });
+        setSwitchFrom(null);
+      }
       setParticularsError(describeError(err));
     } finally {
       setSavingParticulars(false);
@@ -262,7 +468,7 @@ export default function MockOlympiadExam() {
   async function handleSaveAnswer(questionNumber: number, attempt = 0) {
     const oly = olympiadRef.current;
     const sub = submissionRef.current;
-    if (!oly || !sub) return;
+    if (!oly || !sub || deviceHoldRef.current === "moved" || deviceHoldRef.current === "busy") return;
     const key = String(questionNumber);
     if (debounceTimers.current[key]) {
       clearTimeout(debounceTimers.current[key]);
@@ -285,10 +491,16 @@ export default function MockOlympiadExam() {
         oly.id,
         sub.accessCode,
         questionNumber,
-        answerInputsRef.current[key] ?? ""
+        answerInputsRef.current[key] ?? "",
+        deviceId
       );
       setAnswerState((s) => ({ ...s, [key]: { status: "saved", savedAt: updatedAt, retryCount: 0 } }));
     } catch (err) {
+      if (errorHint(err) === "moved") {
+        setAnswerState((s) => ({ ...s, [key]: { ...(s[key] ?? EMPTY_ANSWER_STATE), status: "dirty" } }));
+        markMoved();
+        return;
+      }
       setAnswerState((s) => ({
         ...s,
         [key]: { status: "error", savedAt: s[key]?.savedAt ?? null, retryCount: attempt + 1 },
@@ -453,7 +665,41 @@ export default function MockOlympiadExam() {
             </div>
           )}
 
-          {phase === "open" && !submission && olympiad.instructions.trim() && (
+          {phase === "open" && !submission && otherStarted && !switchFrom && (
+            <div className="olympiad-choice-panel">
+              <h3 style={{ marginTop: 0 }}>You've already started the {otherStarted.name} exam</h3>
+              <p>
+                Each student can sit only one category. Carry on with your{" "}
+                {otherStarted.name} exam, or switch to {olympiad.name} if you chose
+                the wrong category. Switching deletes your {otherStarted.name} exam
+                and all its answers.
+              </p>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => navigate(`/mock-olympiad/${otherStarted.slug}/${otherStarted.code}`)}
+                >
+                  Continue my {otherStarted.name} exam
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => startSwitch(otherStarted)}>
+                  Switch to {olympiad.name}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {phase === "open" && !submission && switchFrom && (
+            <div className="olympiad-already-started-notice">
+              Switching to {olympiad.name}: your {switchFrom.name} exam and its
+              answers will be deleted when you press Start.{" "}
+              <button type="button" className="text-link" onClick={() => setSwitchFrom(null)}>
+                Cancel the switch
+              </button>
+            </div>
+          )}
+
+          {phase === "open" && !submission && (!otherStarted || switchFrom) && olympiad.instructions.trim() && (
             <div className="olympiad-instructions-panel">
               <h3 style={{ marginTop: 0 }}>Instructions</h3>
               <FormattedText text={olympiad.instructions} />
@@ -468,7 +714,7 @@ export default function MockOlympiadExam() {
             </div>
           )}
 
-          {phase === "open" && !submission && (
+          {phase === "open" && !submission && (!otherStarted || switchFrom) && (
             <div className="mock-olympiad-grid">
               <div className="olympiad-resume-box">
                 <p>Already started on another device?</p>
@@ -488,6 +734,34 @@ export default function MockOlympiadExam() {
                 <h3 style={{ marginTop: 0 }}>Your particulars</h3>
                 <form onSubmit={handleStartOrSaveParticulars}>
                   {particularsError && <div className="form-msg error">{particularsError}</div>}
+                  {conflict && (
+                    <div className="olympiad-switch-box">
+                      <p style={{ margin: "0 0 8px" }}>
+                        <Link to={`/mock-olympiad/${conflict.slug}`} className="text-link">
+                          Go to your {conflict.name} exam
+                        </Link>{" "}
+                        and resume it with its access code. Or, to switch to {olympiad.name},
+                        enter your {conflict.name} access code below. Your {conflict.name} exam
+                        and its answers will be deleted.
+                      </p>
+                      <div className="olympiad-resume-form">
+                        <input
+                          type="text"
+                          placeholder={`${conflict.name} access code`}
+                          value={switchCodeInput}
+                          onChange={(e) => setSwitchCodeInput(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={savingParticulars}
+                          onClick={handleSwitchWithCode}
+                        >
+                          Switch and start
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {olympiad.fields.map((field) => (
                     <div className="form-field" key={field.key}>
                       <label>
@@ -536,7 +810,39 @@ export default function MockOlympiadExam() {
             </div>
           )}
 
-          {submission && (phase === "open" || phase === "closed") && (
+          {submission && phase === "open" && deviceHold !== "held" && (
+            <div className="olympiad-choice-panel">
+              {deviceHold === "checking" ? (
+                <p className="empty-state">Opening your exam...</p>
+              ) : (
+                <>
+                  <h3 style={{ marginTop: 0 }}>
+                    {deviceHold === "busy"
+                      ? "Your exam is open on another device"
+                      : "Your exam was moved to another device"}
+                  </h3>
+                  <p>
+                    {deviceHold === "busy"
+                      ? "An exam can be open on only one device at a time. Close it on the other device and press Try again, or move it to this device. If you move it, the other device stops saving answers."
+                      : "This device has stopped saving answers. Anything typed here after the move was not saved. To carry on here instead, move it back. The other device will then stop saving."}
+                  </p>
+                  {moveError && <div className="form-msg error">{moveError}</div>}
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+                    <button type="button" className="btn btn-primary" disabled={moving} onClick={handleMoveHere}>
+                      {moving ? "Moving..." : deviceHold === "busy" ? "Move my exam to this device" : "Move my exam back to this device"}
+                    </button>
+                    {deviceHold === "busy" && (
+                      <button type="button" className="btn btn-secondary" onClick={() => setDeviceHold("checking")}>
+                        Try again
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {submission && ((phase === "open" && deviceHold === "held") || phase === "closed") && (
             <>
               <div className="olympiad-access-code">
                 Your access code: <strong>{submission.accessCode}</strong>{" "}

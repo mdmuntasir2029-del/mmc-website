@@ -5438,3 +5438,39 @@ tr:hover td {
   font-size: 0.78rem;
   opacity: 0.7;
 }
+
+/* A choice the student has to make before carrying on: the exam is open
+   on another device, or another category was already started. A solid
+   card, so its text reads clearly over the animated background. */
+.olympiad-choice-panel {
+  max-width: 640px;
+  margin: 28px auto;
+  padding: 28px 24px;
+  text-align: center;
+  background: rgba(10, 30, 18, 0.94);
+  border: 1px solid rgba(143, 217, 138, 0.45);
+  border-radius: var(--radius-md);
+  color: var(--text-on-dark);
+}
+
+.olympiad-choice-panel h3 {
+  margin: 0 0 10px;
+  color: #fff;
+}
+
+.olympiad-choice-panel p {
+  margin: 0 0 18px;
+  color: var(--text-on-dark);
+  line-height: 1.55;
+}
+
+/* Switching category after the server found an exam in another one. */
+.olympiad-switch-box {
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid rgba(143, 217, 138, 0.45);
+  border-radius: 8px;
+  background: rgba(10, 30, 18, 0.6);
+  color: var(--text-on-dark);
+  font-size: 0.9rem;
+}
