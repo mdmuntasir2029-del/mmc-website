@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import * as db from "../../lib/db";
 import type { ResourceCategory, ResourceItem } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
+import FormattedText from "../../components/FormattedText";
 
 const CATEGORIES: { key: ResourceCategory; label: string }[] = [
   { key: "presentations", label: "Presentations" },
@@ -131,7 +133,7 @@ export default function Resources() {
           </div>
           <div className="form-field">
             <label>Description (optional)</label>
-            <textarea
+            <FormattingTextarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. 2017 Regional paper, with solutions on the last page"
@@ -163,7 +165,7 @@ export default function Resources() {
                   {item.fileName} &middot;{" "}
                   {new Date(item.uploadedAt).toLocaleDateString()}
                 </div>
-                {item.description && <div className="meta">{item.description}</div>}
+                {item.description && <div className="meta"><FormattedText text={item.description} inline /></div>}
               </div>
               <div className="row">
                 <button

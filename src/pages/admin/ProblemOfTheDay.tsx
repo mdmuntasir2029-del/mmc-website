@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import * as db from "../../lib/db";
 import type { ProblemOfTheDay } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
 
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
@@ -162,7 +163,7 @@ export default function AdminProblemOfTheDay() {
             <label>
               Problem <span className="required">*</span>
             </label>
-            <textarea
+            <FormattingTextarea
               value={latexProblem}
               onChange={(e) => setLatexProblem(e.target.value)}
               placeholder="e.g. Prove that $\sqrt{2}$ is irrational."
@@ -171,7 +172,8 @@ export default function AdminProblemOfTheDay() {
           </div>
           <div className="form-field">
             <label>Hints (one per line, revealed one at a time)</label>
-            <textarea
+            <FormattingTextarea
+              inline
               value={hintsText}
               onChange={(e) => setHintsText(e.target.value)}
               placeholder={"Assume the opposite is true.\nWrite $\\sqrt{2} = a/b$ in lowest terms."}
@@ -194,7 +196,7 @@ export default function AdminProblemOfTheDay() {
             <label>
               Step-by-step solution <span className="required">*</span>
             </label>
-            <textarea
+            <FormattingTextarea
               value={solutionText}
               onChange={(e) => setSolutionText(e.target.value)}
               placeholder="Revealed once the visitor answers correctly (or runs out of hints). Wrap math in $...$ here too."

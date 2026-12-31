@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import * as db from "../../lib/db";
 import type { MockOlympiad, FestStatus, CustomFieldDef, CustomFieldType } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
 
 /** Form-editing shape for one particulars field row — mirrors the same
  *  pattern used for event custom fields in FestHubDashboard.tsx. */
@@ -279,7 +280,7 @@ export default function AdminMockOlympiad() {
               Shown to every participant before they can start, with a
               required "I have read and understood this" checkbox.
             </p>
-            <textarea
+            <FormattingTextarea
               rows={5}
               value={form.instructions}
               onChange={(e) => setForm({ ...form, instructions: e.target.value })}

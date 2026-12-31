@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as db from "../lib/db";
 import type { Testimonial } from "../lib/types";
+import FormattedText from "./FormattedText";
 
 export default function TestimonialsPanel() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
@@ -25,7 +26,7 @@ export default function TestimonialsPanel() {
         <div className="testimonial-grid">
           {testimonials.map((t) => (
             <blockquote className="testimonial-card" key={t.id}>
-              <p className="testimonial-quote">&ldquo;{t.quote}&rdquo;</p>
+              <p className="testimonial-quote">&ldquo;<FormattedText text={t.quote} inline />&rdquo;</p>
               <footer>
                 <span className="testimonial-name">{t.personName}</span>
                 <span className="testimonial-role">{t.personRole}</span>

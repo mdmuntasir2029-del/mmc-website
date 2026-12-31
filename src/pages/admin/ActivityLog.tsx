@@ -4,6 +4,8 @@ import Modal from "../../components/Modal";
 import { IconClip } from "../../components/icons";
 import * as db from "../../lib/db";
 import type { ActivityLogEntry } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
+import FormattedText from "../../components/FormattedText";
 
 export default function ActivityLog() {
   const [entries, setEntries] = useState<ActivityLogEntry[]>([]);
@@ -115,7 +117,7 @@ export default function ActivityLog() {
 
           <div className="modal-detail">
             <div className="k">What</div>
-            <p style={{ marginBottom: 0 }}>{selected.what}</p>
+            <FormattedText text={selected.what} />
           </div>
           <div className="modal-detail">
             <div className="k">Where</div>
@@ -123,7 +125,7 @@ export default function ActivityLog() {
           </div>
           <div className="modal-detail">
             <div className="k">How</div>
-            <p style={{ marginBottom: 0 }}>{selected.how}</p>
+            <FormattedText text={selected.how} />
           </div>
 
           {selected.fileName && selected.filePath && (
@@ -230,7 +232,7 @@ function EntryFormModal({
           <label>
             What <span className="required">*</span>
           </label>
-          <textarea rows={2} value={what} onChange={(e) => setWhat(e.target.value)} placeholder="What happened in this session" />
+          <FormattingTextarea rows={2} value={what} onChange={(e) => setWhat(e.target.value)} placeholder="What happened in this session" />
         </div>
 
         <div className="form-field">
@@ -244,7 +246,7 @@ function EntryFormModal({
           <label>
             How <span className="required">*</span>
           </label>
-          <textarea rows={2} value={how} onChange={(e) => setHow(e.target.value)} placeholder="Format, structure, resources used" />
+          <FormattingTextarea rows={2} value={how} onChange={(e) => setHow(e.target.value)} placeholder="Format, structure, resources used" />
         </div>
 
         {hasExistingFile && (

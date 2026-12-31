@@ -3,6 +3,8 @@ import type { FormEvent } from "react";
 import * as db from "../../lib/db";
 import { useAuth } from "../../context/AuthContext";
 import type { ForumPost } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
+import FormattedText from "../../components/FormattedText";
 
 export default function Forum() {
   const { email } = useAuth();
@@ -57,7 +59,7 @@ export default function Forum() {
 
         <form onSubmit={handlePost}>
           <div className="form-field">
-            <textarea
+            <FormattingTextarea
               rows={3}
               placeholder="Share an update with the committee..."
               value={message}
@@ -82,7 +84,7 @@ export default function Forum() {
                 <span className="author">{post.author}</span>
                 <span>{new Date(post.createdAt).toLocaleString()}</span>
               </div>
-              <p style={{ margin: 0 }}>{post.message}</p>
+              <FormattedText text={post.message} />
               <button
                 className="btn btn-danger btn-sm"
                 style={{ marginTop: "10px" }}

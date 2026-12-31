@@ -12,6 +12,7 @@ import type {
   CustomFieldType,
 } from "../../lib/types";
 import { EVENT_CATEGORIES } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
 
 /** Form-editing shape for one custom field row — options are kept as a
  *  raw comma-separated string while editing, and the stable `key` is
@@ -414,7 +415,7 @@ export default function FestHubDashboard() {
           </div>
           <div className="form-field">
             <label>Description</label>
-            <textarea
+            <FormattingTextarea
               value={festForm.description}
               onChange={(e) => setFestForm({ ...festForm, description: e.target.value })}
               rows={3}
@@ -537,7 +538,7 @@ export default function FestHubDashboard() {
           </div>
           <div className="form-field">
             <label>Description</label>
-            <textarea
+            <FormattingTextarea
               value={eventForm.description}
               onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
               rows={3}

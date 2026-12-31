@@ -3,6 +3,7 @@ import * as db from "../lib/db";
 import type { Article } from "../lib/types";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
+import FormattedText from "../components/FormattedText";
 
 export default function Articles() {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -61,7 +62,7 @@ export default function Articles() {
                     })}
                   </span>
                 </div>
-                <p className="article-abstract">{a.abstract}</p>
+                <FormattedText className="article-abstract" text={a.abstract} />
                 <div className="row">
                   {a.filePath && (
                     <button

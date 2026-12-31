@@ -5,6 +5,7 @@ import type { Fest, FestEvent } from "../lib/types";
 import { eventPill, seatsLeftLabel } from "../lib/festStatus";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
+import FormattedText from "../components/FormattedText";
 
 export default function FestPage() {
   const { festSlug } = useParams<{ festSlug: string }>();
@@ -62,7 +63,7 @@ export default function FestPage() {
                 {fest.venue && <span>{fest.venue}</span>}
                 <span className={`status-pill status-pill--${fest.status}`}>{fest.status}</span>
               </div>
-              {fest.description && <p className="fest-banner-desc">{fest.description}</p>}
+              <FormattedText className="fest-banner-desc" text={fest.description} />
             </>
           )}
         </div>

@@ -8,6 +8,7 @@ import { validateEmail, validatePhone } from "../lib/validation";
 import { downloadIcsForEvent } from "../lib/ics";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
+import FormattedText from "../components/FormattedText";
 
 /**
  * Supabase's PostgrestError does extend Error, so `err instanceof Error`
@@ -191,7 +192,7 @@ export default function EventPage() {
                 <h1>{event.name}</h1>
                 {event.summary && <p>{event.summary}</p>}
               </div>
-              {event.description && <p>{event.description}</p>}
+              <FormattedText text={event.description} />
 
               <div className="event-details-list">
                 <div><strong>Date &amp; time:</strong> {new Date(event.startsAt).toLocaleString()}</div>
