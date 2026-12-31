@@ -1668,13 +1668,13 @@ begin
   if p_question_number < 1 or p_question_number > oly.num_questions then
     raise exception 'Question % is out of range for this olympiad.', p_question_number;
   end if;
-  -- Answers are numbers only (or blank, to clear one): a whole number or
-  -- a decimal, optionally negative. Checked here, not just in the page,
+  -- Answers are whole numbers only (0, 1, 2, ...), or blank to clear one.
+  -- Checked here, not just in the page,
   -- so a script can't store text, which also keeps spreadsheet formulas
   -- out of the admin's CSV export.
   v_answer := trim(coalesce(p_answer_text, ''));
-  if v_answer <> '' and v_answer !~ '^-?[0-9]+(\.[0-9]+)?$' then
-    raise exception 'Answers must be a number, like 42 or 3.5.';
+  if v_answer <> '' and v_answer !~ '^[0-9]+$' then
+    raise exception 'Answers must be a whole number, like 42.';
   end if;
 
   update mock_olympiad_submissions

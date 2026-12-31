@@ -4905,21 +4905,57 @@ tr:hover td {
   margin-bottom: 14px;
 }
 
-/* A non-dismissible reminder once the window is 5 minutes or less from
-   closing — stays pinned at the top of the viewport so it's seen even
-   if the visitor has scrolled down into the answer form. */
-.olympiad-closing-soon-banner {
+/* The exam timer: pinned just below the navbar for as long as the window
+   is open, so the time left is visible wherever the student has scrolled.
+   Red for the last five minutes, with a reminder to check every answer
+   shows "Saved". */
+.olympiad-exam-timer {
   position: sticky;
   top: calc(var(--navbar-h, 74px) + 10px);
   z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 14px;
   margin: 16px 0;
-  padding: 12px 18px;
+  padding: 10px 18px;
   border-radius: var(--radius-md);
-  background: rgba(255, 138, 122, 0.16);
-  border: 1px solid rgba(255, 138, 122, 0.4);
-  color: #ffdcd5;
-  font-weight: 600;
+  background: rgba(6, 30, 16, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(143, 217, 138, 0.4);
+  color: var(--text-on-dark);
   text-align: center;
+}
+
+.olympiad-exam-timer-label {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+.olympiad-exam-timer-clock {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.olympiad-exam-timer-close {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.olympiad-exam-timer-warning {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.olympiad-exam-timer--soon {
+  background: rgba(70, 18, 12, 0.9);
+  border-color: rgba(255, 138, 122, 0.55);
+  color: #ffdcd5;
 }
 
 /* A same-browser nudge, not a hard block — a visitor's own earlier

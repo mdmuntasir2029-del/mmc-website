@@ -25,6 +25,15 @@ export function olympiadClosesAtMs(olympiad: MockOlympiad): number {
 /** The olympiad's scheduled start, always shown in Asia/Dhaka local time
  *  regardless of the visitor's own device/locale — the schedule was
  *  announced in Dhaka time, so it should read the same for everyone. */
+/** Just the clock time in Bangladesh, e.g. "9:30 PM". */
+export function formatDhakaClock(ms: number): string {
+  return new Date(ms).toLocaleTimeString("en-US", {
+    timeZone: "Asia/Dhaka",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function formatDhakaTime(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
     timeZone: "Asia/Dhaka",
