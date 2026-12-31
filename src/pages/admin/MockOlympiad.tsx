@@ -29,6 +29,7 @@ const EMPTY_FORM = {
   startsAt: "",
   durationMinutes: "60",
   status: "draft" as FestStatus,
+  unlisted: false,
   fields: [] as FieldFormRow[],
 };
 
@@ -104,6 +105,7 @@ export default function AdminMockOlympiad() {
       startsAt: toLocalInput(o.startsAt),
       durationMinutes: String(o.durationMinutes),
       status: o.status,
+      unlisted: o.unlisted,
       fields: fromFieldDefs(o.fields),
     });
     setPdfFile(null);
@@ -153,6 +155,7 @@ export default function AdminMockOlympiad() {
         startsAt: new Date(form.startsAt).toISOString(),
         durationMinutes,
         status: form.status,
+        unlisted: form.unlisted,
       };
       let id = editingId;
       if (id) {
@@ -303,6 +306,19 @@ export default function AdminMockOlympiad() {
                 <option value="published">Published</option>
                 <option value="archived">Archived</option>
               </select>
+              <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 10, fontWeight: 400 }}>
+                <input
+                  type="checkbox"
+                  checked={form.unlisted}
+                  onChange={(e) => setForm({ ...form, unlisted: e.target.checked })}
+                  style={{ width: "auto", marginTop: 3 }}
+                />
+                <span>
+                  Unlisted: only people with the link can find it. It stays off the
+                  public Mock Olympiad page and never changes the site banner. Use
+                  this for test runs.
+                </span>
+              </label>
             </div>
           </div>
 
@@ -462,7 +478,7 @@ export default function AdminMockOlympiad() {
                   <td>{o.numQuestions}</td>
                   <td>{formatDhakaTime(o.startsAt)}</td>
                   <td>{o.durationMinutes} min</td>
-                  <td>{o.status}</td>
+                  <td>{o.status}{o.unlisted ? " (unlisted)" : ""}</td>
                   <td>{o.pdfFileName ?? "—"}</td>
                   <td style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <Link className="btn btn-secondary btn-sm" to={`/admin/mock-olympiad/${o.id}/submissions`}>

@@ -2156,6 +2156,7 @@ interface MockOlympiadRow {
   starts_at: string;
   duration_minutes: number;
   status: FestStatus;
+  unlisted: boolean | null;
   created_at: string;
 }
 
@@ -2172,6 +2173,7 @@ function fromMockOlympiadRow(row: MockOlympiadRow): MockOlympiad {
     startsAt: row.starts_at,
     durationMinutes: row.duration_minutes,
     status: row.status,
+    unlisted: row.unlisted ?? false,
     createdAt: row.created_at,
   };
 }
@@ -2204,10 +2206,12 @@ export async function addMockOlympiad(data: {
   startsAt: string;
   durationMinutes: number;
   status: FestStatus;
+  unlisted: boolean;
 }): Promise<MockOlympiad> {
   const { data: row, error } = await supabase
     .from("mock_olympiads")
     .insert({
+      unlisted: data.unlisted,
       slug: data.slug,
       name: data.name,
       num_questions: data.numQuestions,
@@ -2233,9 +2237,11 @@ export async function updateMockOlympiad(
     startsAt: string;
     durationMinutes: number;
     status: FestStatus;
+    unlisted: boolean;
   }>
 ): Promise<MockOlympiad> {
   const patch: Record<string, unknown> = {};
+  if (data.unlisted !== undefined) patch.unlisted = data.unlisted;
   if (data.name !== undefined) patch.name = data.name;
   if (data.numQuestions !== undefined) patch.num_questions = data.numQuestions;
   if (data.instructions !== undefined) patch.instructions = data.instructions;
@@ -2301,6 +2307,7 @@ export async function duplicateMockOlympiad(
     startsAt: source.startsAt,
     durationMinutes: source.durationMinutes,
     status: "draft",
+    unlisted: source.unlisted,
   });
   if (!source.pdfPath) return copy;
 

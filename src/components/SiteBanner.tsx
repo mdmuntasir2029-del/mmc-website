@@ -46,7 +46,9 @@ export default function SiteBanner() {
 
   if (!enabled) return null;
 
-  const anyOpen = olympiads.some((o) => olympiadPhase(o, now) === "open");
+  // Unlisted categories are organiser test runs: they never announce
+  // anything to the public.
+  const anyOpen = olympiads.some((o) => !o.unlisted && olympiadPhase(o, now) === "open");
   const displayMessage = anyOpen ? OPEN_OLYMPIAD_MESSAGE : message;
   const displayLink = anyOpen ? "/mock-olympiad" : linkUrl;
 

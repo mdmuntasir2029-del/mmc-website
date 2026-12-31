@@ -486,6 +486,9 @@ export interface MockOlympiad {
   startsAt: string;
   durationMinutes: number;
   status: FestStatus;
+  /** Published but left off the public list and the site banner: only
+   *  people with the link find it. For organiser test runs. */
+  unlisted: boolean;
   createdAt: string;
 }
 
