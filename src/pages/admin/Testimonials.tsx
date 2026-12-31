@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import * as db from "../../lib/db";
 import type { Testimonial } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
+import FormattedText from "../../components/FormattedText";
 
 export default function Testimonials() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
@@ -72,7 +74,8 @@ export default function Testimonials() {
             <label>
               Quote <span className="required">*</span>
             </label>
-            <textarea
+            <FormattingTextarea
+              inline
               value={quote}
               onChange={(e) => setQuote(e.target.value)}
               placeholder="What they said about the club"
@@ -132,7 +135,7 @@ export default function Testimonials() {
             <tbody>
               {testimonials.map((t) => (
                 <tr key={t.id}>
-                  <td>{t.quote}</td>
+                  <td><FormattedText text={t.quote} inline /></td>
                   <td>{t.personName}</td>
                   <td>{t.personRole}</td>
                   <td>

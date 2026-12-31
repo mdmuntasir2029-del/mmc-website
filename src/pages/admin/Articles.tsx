@@ -4,6 +4,7 @@ import Modal from "../../components/Modal";
 import { IconClip } from "../../components/icons";
 import * as db from "../../lib/db";
 import type { Article } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
 
 export default function AdminArticles() {
   const [articles, setArticles] = useState<Article[]>([]);
@@ -154,7 +155,7 @@ function AddArticleModal({
           <label>
             Abstract <span className="required">*</span>
           </label>
-          <textarea rows={4} value={abstract} onChange={(e) => setAbstract(e.target.value)} placeholder="Summary of the article" />
+          <FormattingTextarea rows={4} value={abstract} onChange={(e) => setAbstract(e.target.value)} placeholder="Summary of the article" />
         </div>
 
         <div className="form-field">

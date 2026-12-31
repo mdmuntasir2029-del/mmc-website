@@ -3797,7 +3797,6 @@ tr:hover td {
 .announcement-modal-desc {
   color: var(--ink-soft);
   line-height: 1.6;
-  white-space: pre-wrap;
 }
 
 .announcement-modal-actions {
@@ -5280,4 +5279,162 @@ tr:hover td {
     transition: top 0.3s cubic-bezier(0.23, 1, 0.32, 1), left 0.3s cubic-bezier(0.23, 1, 0.32, 1),
       width 0.3s cubic-bezier(0.23, 1, 0.32, 1), height 0.3s cubic-bezier(0.23, 1, 0.32, 1);
   }
+}
+
+/* ===================== Formatted text ===================== */
+/* Text written in the admin panel, shown with its formatting by
+   FormattedText.tsx (Markdown + KaTeX math). Spacing stays tight so it
+   reads like the plain paragraphs it replaced. */
+.formatted-text > :first-child {
+  margin-top: 0;
+}
+
+.formatted-text > :last-child {
+  margin-bottom: 0;
+}
+
+.formatted-text p,
+.formatted-text ul,
+.formatted-text ol,
+.formatted-text blockquote,
+.formatted-text table,
+.formatted-text pre {
+  margin: 0 0 0.75em;
+}
+
+.formatted-text ul,
+.formatted-text ol {
+  padding-left: 1.4em;
+}
+
+.formatted-text li + li {
+  margin-top: 0.2em;
+}
+
+.formatted-text h3,
+.formatted-text h4 {
+  margin: 1em 0 0.4em;
+  line-height: 1.3;
+}
+
+.formatted-text h3 {
+  font-size: 1.15em;
+}
+
+.formatted-text h4 {
+  font-size: 1.02em;
+}
+
+.formatted-text a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.formatted-text blockquote {
+  padding-left: 0.9em;
+  border-left: 3px solid currentColor;
+  opacity: 0.85;
+}
+
+.formatted-text code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: rgba(127, 127, 127, 0.18);
+  font-size: 0.92em;
+}
+
+.formatted-text pre {
+  overflow-x: auto;
+  padding: 0.7em 0.9em;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.formatted-text pre code {
+  padding: 0;
+  background: none;
+}
+
+.formatted-text table {
+  border-collapse: collapse;
+}
+
+.formatted-text th,
+.formatted-text td {
+  padding: 0.3em 0.7em;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+}
+
+/* Display math ($$...$$) scrolls sideways on a narrow phone instead of
+   pushing the page wider. */
+.formatted-text .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2em 0;
+}
+
+/* ===================== Admin formatting toolbar ===================== */
+.formatting-textarea {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formatting-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.formatting-tool {
+  min-width: 32px;
+  padding: 4px 9px;
+  border: 1px solid rgba(127, 127, 127, 0.4);
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.formatting-tool:hover:not(:disabled) {
+  background: rgba(127, 127, 127, 0.2);
+}
+
+.formatting-tool:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.formatting-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.formatting-preview-toggle {
+  margin-left: auto;
+}
+
+.formatting-preview-toggle.is-active {
+  background: rgba(127, 127, 127, 0.28);
+}
+
+.formatting-preview {
+  min-height: 4.5em;
+  padding: 10px 12px;
+  border: 1px dashed rgba(127, 127, 127, 0.5);
+  border-radius: 8px;
+}
+
+.formatting-preview-empty {
+  opacity: 0.6;
+}
+
+.formatting-help {
+  margin: 0;
+  font-size: 0.78rem;
+  opacity: 0.7;
 }

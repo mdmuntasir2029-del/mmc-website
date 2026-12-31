@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import * as db from "../../lib/db";
 import type { Announcement } from "../../lib/types";
+import FormattingTextarea from "../../components/FormattingTextarea";
 
 /** Reads a File's real pixel dimensions before upload — decoding it via
  *  a throwaway <img>, which is the only reliable cross-browser way to
@@ -114,7 +115,7 @@ export default function Announcements() {
           </div>
           <div className="form-field" style={{ marginBottom: 12 }}>
             <label>Description (optional, shown in the detail popup)</label>
-            <textarea
+            <FormattingTextarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="A longer write-up, like a blog post body."

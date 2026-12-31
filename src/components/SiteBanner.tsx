@@ -4,6 +4,7 @@ import * as db from "../lib/db";
 import type { MockOlympiad } from "../lib/types";
 import { olympiadPhase } from "../lib/mockOlympiadStatus";
 import { useServerNow } from "../hooks/useServerNow";
+import FormattedText from "./FormattedText";
 
 const OPEN_OLYMPIAD_MESSAGE = "The olympiad has started, click to participate";
 
@@ -51,8 +52,8 @@ export default function SiteBanner() {
 
   const content = (
     <div className="site-banner-track">
-      <span>{displayMessage}</span>
-      <span aria-hidden="true">{displayMessage}</span>
+      <span><FormattedText text={displayMessage} inline allowLinks={false} /></span>
+      <span aria-hidden="true"><FormattedText text={displayMessage} inline allowLinks={false} /></span>
     </div>
   );
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import * as db from "../../lib/db";
+import FormattingTextarea from "../../components/FormattingTextarea";
 
 export default function AdminSiteBanner() {
   const [message, setMessage] = useState("");
@@ -67,7 +68,9 @@ export default function AdminSiteBanner() {
             </div>
             <div className="form-field">
               <label>Message</label>
-              <textarea
+              <FormattingTextarea
+                inline
+                allowLinks={false}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={3}

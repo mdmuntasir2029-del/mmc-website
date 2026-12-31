@@ -3,6 +3,7 @@ import * as db from "../lib/db";
 import type { ResourceCategory, ResourceItem } from "../lib/types";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
+import FormattedText from "../components/FormattedText";
 
 const CATEGORIES: { key: ResourceCategory; label: string }[] = [
   { key: "presentations", label: "Presentations" },
@@ -103,7 +104,7 @@ export default function ClubResources() {
                                 {new Date(item.uploadedAt).toLocaleDateString()}
                               </div>
                               {item.description && (
-                                <div className="desc">{item.description}</div>
+                                <FormattedText className="desc" text={item.description} />
                               )}
                             </div>
                             <button

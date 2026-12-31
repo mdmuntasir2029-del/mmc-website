@@ -7,6 +7,7 @@ import { olympiadPhase, formatDhakaTime, formatDhakaClock } from "../lib/mockOly
 import { useServerNow } from "../hooks/useServerNow";
 import SectionUnavailable from "../components/SectionUnavailable";
 import { useSiteSections } from "../hooks/useSiteSections";
+import FormattedText from "../components/FormattedText";
 
 function describeError(err: unknown): string {
   if (err instanceof Error && err.message) return err.message;
@@ -455,7 +456,7 @@ export default function MockOlympiadExam() {
           {phase === "open" && !submission && olympiad.instructions.trim() && (
             <div className="olympiad-instructions-panel">
               <h3 style={{ marginTop: 0 }}>Instructions</h3>
-              <p style={{ whiteSpace: "pre-wrap" }}>{olympiad.instructions}</p>
+              <FormattedText text={olympiad.instructions} />
               <label className="olympiad-instructions-ack">
                 <input
                   type="checkbox"

@@ -1,45 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import katex from "katex";
-import "katex/dist/katex.min.css";
 import * as db from "../lib/db";
 import type { ProblemOfTheDay as Problem } from "../lib/types";
 import SplitHeading from "./motion/SplitHeading";
 import Reveal from "./motion/Reveal";
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-/**
- * Renders mixed prose + inline math (admin writes math wrapped in
- * $...$, e.g. "Prove that $\sqrt{2}$ is irrational.") — passing the
- * whole string straight to katex.renderToString would treat every
- * character as math mode, which collapses ordinary word spacing since
- * math typesetting doesn't preserve literal whitespace the way text
- * does. Splitting on $...$ and only handing the math segments to KaTeX
- * keeps the surrounding prose as plain, normally-spaced text.
- */
-function renderLatex(text: string): { __html: string } {
-  const parts = text.split(/\$([^$]+)\$/g);
-  const html = parts
-    .map((part, i) => {
-      // Odd indices are the captured $...$ groups.
-      if (i % 2 === 1) {
-        try {
-          return katex.renderToString(part, { throwOnError: false, displayMode: false });
-        } catch {
-          return escapeHtml(part);
-        }
-      }
-      return escapeHtml(part);
-    })
-    .join("");
-  return { __html: html };
-}
+import FormattedText from "./FormattedText";
 
 function formatDate(isoDate: string): string {
   const d = new Date(isoDate + "T00:00:00");
@@ -55,8 +20,6 @@ function ProblemCard({ problem }: { problem: Problem }) {
   const [status, setStatus] = useState<"idle" | "correct" | "incorrect">("idle");
   const [solutionShown, setSolutionShown] = useState(false);
 
-  const problemHtml = useMemo(() => renderLatex(problem.latexProblem), [problem]);
-  const solutionHtml = useMemo(() => renderLatex(problem.solutionText), [problem]);
 
   function handleCheck(e: FormEvent) {
     e.preventDefault();
@@ -80,14 +43,14 @@ function ProblemCard({ problem }: { problem: Problem }) {
           {[problem.round, problem.region, problem.year].filter(Boolean).join(" · ")}
         </span>
       )}
-      <div className="potd-statement" dangerouslySetInnerHTML={problemHtml} />
+      <FormattedText className="potd-statement" text={problem.latexProblem} />
 
       {problem.hints.length > 0 && (
         <div className="potd-hints">
           {problem.hints.slice(0, hintsShown).map((hint, i) => (
             <p className="potd-hint" key={i}>
               <span className="potd-hint-mark">Hint {i + 1}</span>
-              <span dangerouslySetInnerHTML={renderLatex(hint)} />
+              <FormattedText text={hint} inline />
             </p>
           ))}
           {hintsShown < problem.hints.length && (
@@ -124,7 +87,7 @@ function ProblemCard({ problem }: { problem: Problem }) {
       {solutionShown && (
         <div className="potd-solution">
           <span className="potd-solution-label">Solution</span>
-          <div dangerouslySetInnerHTML={solutionHtml} />
+          <FormattedText text={problem.solutionText} />
         </div>
       )}
     </Reveal>

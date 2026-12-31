@@ -4,6 +4,7 @@ import * as db from "../lib/db";
 import type { Announcement, AnnouncementComment } from "../lib/types";
 import { markAnnouncementRead } from "../lib/announcementReadTracking";
 import { IconClose } from "./icons";
+import FormattedText from "./FormattedText";
 
 const LIKED_KEY = "mmc_liked_announcements";
 
@@ -128,7 +129,7 @@ export default function AnnouncementDetailModal({
           <div className="announcement-modal-text-col">
             {announcement.caption && <h2>{announcement.caption}</h2>}
             {announcement.description && (
-              <p className="announcement-modal-desc">{announcement.description}</p>
+              <FormattedText className="announcement-modal-desc" text={announcement.description} />
             )}
             {announcement.embedUrl && (
               <a
