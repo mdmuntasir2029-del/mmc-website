@@ -30,30 +30,19 @@ const CLOSING_SOON_MS = 5 * 60_000;
 
 type AnswerStatus = "idle" | "dirty" | "saving" | "saved" | "error" | "invalid";
 
-// Answers are numbers only: a whole number or a decimal, optionally
-// negative, or blank. The server enforces the same rule
-// (save_mock_olympiad_answer in schema.sql); this keeps the box from
-// taking anything else and holds back a half-typed number ("-", "3.").
-const COMPLETE_NUMBER = /^-?\d+(\.\d+)?$/;
+// Answers are whole numbers only (0, 1, 2, ...), or blank. The server
+// enforces the same rule (save_mock_olympiad_answer in schema.sql); this
+// keeps the box from taking anything but digits.
+const COMPLETE_NUMBER = /^\d+$/;
 
 function isSavableAnswer(value: string): boolean {
   const v = value.trim();
   return v === "" || COMPLETE_NUMBER.test(v);
 }
 
-/** Drops anything that can't be part of a number: digits, one decimal
- *  point and a leading minus sign survive. */
+/** Keeps only the digits. */
 function keepNumberCharacters(value: string): string {
-  let out = "";
-  let seenDot = false;
-  for (const ch of value) {
-    if (ch >= "0" && ch <= "9") out += ch;
-    else if (ch === "." && !seenDot) {
-      out += ch;
-      seenDot = true;
-    } else if (ch === "-" && out === "") out += ch;
-  }
-  return out;
+  return value.replace(/[^0-9]/g, "");
 }
 
 interface AnswerFieldState {
@@ -649,9 +638,9 @@ export default function MockOlympiadExam() {
                           <div style={{ display: "flex", gap: 8 }}>
                             <input
                               type="text"
-                              inputMode="decimal"
-                              placeholder="Numbers only"
-                              aria-label={`Answer to question ${qNum}, numbers only`}
+                              inputMode="numeric"
+                              placeholder="Whole number"
+                              aria-label={`Answer to question ${qNum}, whole numbers only`}
                               value={answerInputs[key] ?? ""}
                               onChange={(e) => handleAnswerChange(qNum, e.target.value)}
                               onBlur={() => handleAnswerBlur(qNum)}
@@ -682,7 +671,7 @@ export default function MockOlympiadExam() {
                             {state.status === "dirty" && "Unsaved changes"}
                             {state.status === "saved" && state.savedAt && `Saved ${new Date(state.savedAt).toLocaleTimeString()}`}
                             {state.status === "error" && `Couldn't save — retrying… (attempt ${state.retryCount})`}
-                            {state.status === "invalid" && "Not saved: finish the number, like 42 or 3.5"}
+                            {state.status === "invalid" && "Not saved: whole numbers only, like 42"}
                             {state.status === "idle" && (answerInputs[key] ? `Saved ${submission.updatedAt ? new Date(submission.updatedAt).toLocaleTimeString() : ""}` : "")}
                           </span>
                         )}
