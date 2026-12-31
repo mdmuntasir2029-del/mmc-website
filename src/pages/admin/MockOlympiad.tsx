@@ -178,6 +178,31 @@ export default function AdminMockOlympiad() {
     }
   }
 
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+
+  // A draft copy with every setting and its own copy of the paper, named
+  // "<name> (copy)" on the first free slug; it then opens in the form so
+  // the admin can rename it and change the time before publishing.
+  async function handleDuplicate(o: MockOlympiad) {
+    setError("");
+    const taken = new Set(olympiads.map((x) => x.slug));
+    let slug = `${o.slug}-copy`;
+    for (let n = 2; taken.has(slug); n++) slug = `${o.slug}-copy-${n}`;
+    setDuplicatingId(o.id);
+    try {
+      const copy = await db.duplicateMockOlympiad(o, slug, `${o.name} (copy)`);
+      await load();
+      startEdit(copy);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      await load();
+      setError(describeError(err, "Could not duplicate this category."));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setDuplicatingId(null);
+    }
+  }
+
   async function handleDelete(id: string) {
     if (!confirm("Delete this category and ALL its submissions? This cannot be undone.")) return;
     await db.deleteMockOlympiad(id);
@@ -427,7 +452,7 @@ export default function AdminMockOlympiad() {
                 <th>Duration</th>
                 <th>Status</th>
                 <th>Paper</th>
-                <th style={{ width: 220 }} />
+                <th style={{ width: 300 }} />
               </tr>
             </thead>
             <tbody>
@@ -445,6 +470,14 @@ export default function AdminMockOlympiad() {
                     </Link>
                     <button className="btn btn-secondary btn-sm" onClick={() => startEdit(o)}>
                       Edit
+                    </button>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleDuplicate(o)}
+                      disabled={duplicatingId !== null}
+                      title="Make a draft copy with the same settings, fields, instructions and paper"
+                    >
+                      {duplicatingId === o.id ? "Duplicating..." : "Duplicate"}
                     </button>
                     <button className="btn btn-danger btn-sm" onClick={() => handleDelete(o.id)}>
                       Delete

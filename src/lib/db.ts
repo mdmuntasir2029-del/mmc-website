@@ -2283,6 +2283,48 @@ export async function uploadMockOlympiadPdf(id: string, file: File): Promise<Moc
   return fromMockOlympiadRow(row as MockOlympiadRow);
 }
 
+/** Copies a category as a new draft with the given slug and name. The
+ *  copy gets its OWN copy of the question paper, never a shared path:
+ *  deleting or replacing one category's paper removes its file, which
+ *  would otherwise break the other. Submissions are not copied. */
+export async function duplicateMockOlympiad(
+  source: MockOlympiad,
+  slug: string,
+  name: string
+): Promise<MockOlympiad> {
+  const copy = await addMockOlympiad({
+    slug,
+    name,
+    numQuestions: source.numQuestions,
+    instructions: source.instructions,
+    fields: source.fields,
+    startsAt: source.startsAt,
+    durationMinutes: source.durationMinutes,
+    status: "draft",
+  });
+  if (!source.pdfPath) return copy;
+
+  const fileName = source.pdfFileName ?? "paper.pdf";
+  const newPath = `olympiad-papers/${copy.id}-${crypto.randomUUID()}-${sanitizeFileName(fileName)}`;
+  const { error: copyError } = await supabase.storage.from(FILES_BUCKET).copy(source.pdfPath, newPath);
+  if (copyError) {
+    throw new Error(
+      `The category was copied as "${name}", but its question paper could not be: ${copyError.message}. Edit the copy to upload the paper.`
+    );
+  }
+  const { data: row, error } = await supabase
+    .from("mock_olympiads")
+    .update({ pdf_path: newPath, pdf_file_name: fileName })
+    .eq("id", copy.id)
+    .select("*")
+    .single();
+  if (error) {
+    await removeFile(newPath);
+    throw error;
+  }
+  return fromMockOlympiadRow(row as MockOlympiadRow);
+}
+
 export async function deleteMockOlympiad(id: string): Promise<void> {
   const { data: existing } = await supabase
     .from("mock_olympiads")
