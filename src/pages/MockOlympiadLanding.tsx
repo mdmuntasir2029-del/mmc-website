@@ -25,7 +25,7 @@ export default function MockOlympiadLanding() {
 
   useEffect(() => {
     db.getMockOlympiads()
-      .then((all) => setOlympiads(all.filter((o) => o.status === "published")))
+      .then((all) => setOlympiads(all.filter((o) => o.status === "published" && !o.unlisted)))
       .catch(() => {})
       .finally(() => setDataLoaded(true));
   }, []);

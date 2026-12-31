@@ -1359,6 +1359,10 @@ create table if not exists mock_olympiads (
   status text not null default 'draft' check (status in ('draft', 'published', 'archived')),
   created_at timestamptz not null default now()
 );
+-- Unlisted: published and fully working for anyone with its link, but
+-- left off the public Mock Olympiad page and never flips the site
+-- banner. For organiser test runs on the live site.
+alter table mock_olympiads add column if not exists unlisted boolean not null default false;
 
 create table if not exists mock_olympiad_submissions (
   id uuid primary key default gen_random_uuid(),
