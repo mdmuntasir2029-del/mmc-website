@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import * as db from "../../lib/db";
 import FormattingTextarea from "../../components/FormattingTextarea";
+import { describeError } from "../../lib/errors";
 
 export default function AdminSiteBanner() {
   const [message, setMessage] = useState("");
@@ -19,7 +20,7 @@ export default function AdminSiteBanner() {
         setLinkUrl(b.linkUrl ?? "");
         setEnabled(b.enabled);
       })
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the banner."))
+      .catch((err) => setError(describeError(err, "Could not load the banner.")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -32,7 +33,7 @@ export default function AdminSiteBanner() {
       await db.updateSiteBanner({ message: message.trim(), linkUrl: linkUrl.trim() || null, enabled });
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the banner.");
+      setError(describeError(err, "Could not save the banner."));
     } finally {
       setSaving(false);
     }

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import * as db from "../../lib/db";
 import type { MockOlympiad, FestStatus, CustomFieldDef, CustomFieldType } from "../../lib/types";
 import FormattingTextarea from "../../components/FormattingTextarea";
+import { describeError, isDuplicateError } from "../../lib/errors";
 
 /** Form-editing shape for one particulars field row — mirrors the same
  *  pattern used for event custom fields in FestHubDashboard.tsx. */
@@ -170,7 +171,11 @@ export default function AdminMockOlympiad() {
       setFileInputKey((k) => k + 1);
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save this category.");
+      setError(
+        isDuplicateError(err)
+          ? `Another category already uses the URL slug "${slug}". Edit that category instead (its Edit button is in the list below), or type a different URL slug.`
+          : describeError(err, "Could not save this category.")
+      );
     } finally {
       setSaving(false);
     }

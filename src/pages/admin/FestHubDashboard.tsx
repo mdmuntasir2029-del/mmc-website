@@ -13,6 +13,7 @@ import type {
 } from "../../lib/types";
 import { EVENT_CATEGORIES } from "../../lib/types";
 import FormattingTextarea from "../../components/FormattingTextarea";
+import { describeError } from "../../lib/errors";
 
 /** Form-editing shape for one custom field row — options are kept as a
  *  raw comma-separated string while editing, and the stable `key` is
@@ -226,7 +227,7 @@ export default function FestHubDashboard() {
       cancelEditFest();
       load();
     } catch (err) {
-      setFestError(err instanceof Error ? err.message : "Could not save this fest.");
+      setFestError(describeError(err, "Could not save this fest."));
     } finally {
       setSavingFest(false);
     }
@@ -333,7 +334,7 @@ export default function FestHubDashboard() {
       cancelEditEvent();
       load();
     } catch (err) {
-      setEventError(err instanceof Error ? err.message : "Could not save this event.");
+      setEventError(describeError(err, "Could not save this event."));
     } finally {
       setSavingEvent(false);
     }
