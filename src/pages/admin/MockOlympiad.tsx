@@ -5,6 +5,7 @@ import * as db from "../../lib/db";
 import type { MockOlympiad, FestStatus, CustomFieldDef, CustomFieldType } from "../../lib/types";
 import FormattingTextarea from "../../components/FormattingTextarea";
 import { describeError, isDuplicateError } from "../../lib/errors";
+import { formatDhakaTime } from "../../lib/mockOlympiadStatus";
 
 /** Form-editing shape for one particulars field row — mirrors the same
  *  pattern used for event custom fields in FestHubDashboard.tsx. */
@@ -95,6 +96,7 @@ export default function AdminMockOlympiad() {
     setEditingId(null);
     setForm(EMPTY_FORM);
     setPdfFile(null);
+    setFileInputKey((k) => k + 1);
     setError("");
   }
 
@@ -111,6 +113,7 @@ export default function AdminMockOlympiad() {
       fields: fromFieldDefs(o.fields),
     });
     setPdfFile(null);
+    setFileInputKey((k) => k + 1);
     setError("");
   }
 
@@ -265,6 +268,11 @@ export default function AdminMockOlympiad() {
                 value={form.startsAt}
                 onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
               />
+              {form.startsAt && !Number.isNaN(new Date(form.startsAt).getTime()) && (
+                <p style={{ fontSize: "0.85rem", color: "var(--ink-soft)", margin: "6px 0 0" }}>
+                  Students see: {formatDhakaTime(new Date(form.startsAt).toISOString())}
+                </p>
+              )}
             </div>
             <div className="form-field" style={{ marginBottom: 0 }}>
               <label>Status</label>
@@ -303,6 +311,20 @@ export default function AdminMockOlympiad() {
                 onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
               />
             </div>
+            {/* A file picker can't be pre-filled, so say which paper is
+                already saved; leaving the picker empty keeps it. */}
+            {editingId && (() => {
+              const current = olympiads.find((o) => o.id === editingId);
+              return (
+                <p style={{ fontSize: "0.85rem", color: "var(--ink-soft)", margin: "6px 0 0" }}>
+                  {pdfFile
+                    ? `"${pdfFile.name}" will replace ${current?.pdfFileName ? `"${current.pdfFileName}"` : "the current paper"} when you press Update category.`
+                    : current?.pdfPath
+                      ? `Current paper: "${current.pdfFileName ?? "question paper.pdf"}". Leave this empty to keep it, or choose a file to replace it.`
+                      : "No question paper uploaded yet."}
+                </p>
+              );
+            })()}
           </div>
 
           <div className="form-field">
@@ -419,7 +441,7 @@ export default function AdminMockOlympiad() {
                 <tr key={o.id}>
                   <td>{o.name}</td>
                   <td>{o.numQuestions}</td>
-                  <td>{new Date(o.startsAt).toLocaleString()}</td>
+                  <td>{formatDhakaTime(o.startsAt)}</td>
                   <td>{o.durationMinutes} min</td>
                   <td>{o.status}</td>
                   <td>{o.pdfFileName ?? "—"}</td>
