@@ -432,6 +432,8 @@ html.has-site-banner {
 }
 
 .navbar-brand {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -463,6 +465,7 @@ html.has-site-banner {
 }
 
 .navbar-links a {
+  white-space: nowrap;
   text-decoration: none;
   font-family: var(--font-body-modern);
   font-weight: 700;
@@ -3090,7 +3093,10 @@ tr:hover td {
 
 /* ===================== Responsive ===================== */
 
-@media (max-width: 860px) {
+/* The bar needs ~1,170px for the logo and every link (more with
+   Events or the admin Sign Out button), so below 1280px it folds into
+   the menu button instead of wrapping words onto several lines. */
+@media (max-width: 1280px) {
   .navbar-toggle {
     display: flex;
   }
@@ -3142,7 +3148,9 @@ tr:hover td {
     width: 100%;
     text-align: center;
   }
+}
 
+@media (max-width: 860px) {
   .about-grid {
     grid-template-columns: 1fr;
   }

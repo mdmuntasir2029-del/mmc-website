@@ -145,7 +145,7 @@ export default function SiteTour() {
     if (sections.fests)
       list.push(navStep("Events", "Fests and competitions. Register online and you'll get a ticket with a QR code.", "/fests"));
     if (sections.mock_olympiad)
-      list.push(navStep("Mock Olympiad", "Practise with a real olympiad-style paper under exam conditions.", "/mock-olympiad"));
+      list.push(navStep("Contest", "Practise with a real olympiad-style paper under exam conditions.", "/mock-olympiad"));
     if (sections.leaderboard)
       list.push(navStep("Leaderboard", "Scores from the games we play in sessions.", "/leaderboard"));
     if (sections.hall_of_fame)

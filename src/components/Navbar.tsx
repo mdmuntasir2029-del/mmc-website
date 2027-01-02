@@ -88,7 +88,7 @@ export default function Navbar() {
             )}
             {sections.mock_olympiad && (
               <li>
-                <Link to="/mock-olympiad">Mock Olympiad</Link>
+                <Link to="/mock-olympiad">Contest</Link>
               </li>
             )}
             {sections.leaderboard && (

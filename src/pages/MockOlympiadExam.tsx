@@ -587,7 +587,7 @@ export default function MockOlympiadExam() {
       <section className="section">
         <div className="container">
           <p className="fest-breadcrumb">
-            <Link to="/mock-olympiad">Mock Olympiad</Link> &rarr; {olympiad.name}
+            <Link to="/mock-olympiad">Contest</Link> &rarr; {olympiad.name}
           </p>
 
           <div className="section-heading" style={{ textAlign: "left" }}>
