@@ -40,7 +40,7 @@ export default function MockOlympiadLanding() {
         <div className="container">
           <div className="section-heading">
             <span className="eyebrow">Manarat Mathletes Club</span>
-            <h1>Mock Olympiad</h1>
+            <h1>Contest</h1>
             <p>Pick your category below. The question paper and answer sheet unlock automatically at the scheduled start time.</p>
           </div>
 
